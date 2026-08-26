@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Auren</string>
+
+    <string name="nav_player">Player</string>
+    <string name="nav_discover">Discover</string>
+    <string name="channel_label">CHANNEL</string>
+
+    <string name="search_placeholder">Search songs, artists, albums…</string>
+
+    <string name="category_all">All</string>
+    <string name="category_artists">Artists</string>
+    <string name="category_albums">Albums</string>
+    <string name="category_playlists">Playlists</string>
+
+    <string name="play_all">▶ Play all</string>
+    <string name="now_playing_track_label">playing</string>
+
+    <string name="empty_no_music">No music found</string>
+    <string name="empty_no_artists">No artists found</string>
+    <string name="empty_no_albums">No albums found</string>
+    <string name="empty_no_playlists">You don\'t have any playlists yet</string>
+    <string name="empty_playlist_tracks">This playlist has no songs yet</string>
+
+    <string name="new_playlist_placeholder">New playlist name</string>
+    <string name="create">Create</string>
+    <string name="add_tracks">Add</string>
+    <string name="done">Done</string>
+
+    <string name="sleep_timer_button">Sleep timer</string>
+    <string name="sleep_timer_minutes_option">%1$d minutes</string>
+    <string name="sleep_timer_cancel">Cancel timer</string>
+
+    <string name="output_speaker">Speaker</string>
+    <string name="output_headphones">Headphones</string>
+
+    <string name="now_playing_label">NOW PLAYING</string>
+    <string name="up_next_label">Up next</string>
+    <string name="nothing_playing">Nothing playing</string>
+
+    <string name="permissions_title">We need a few permissions</string>
+    <string name="permissions_body">To play your music, show notification controls, and detect Bluetooth speakers, Auren needs access to storage, notifications, and Bluetooth.</string>
+    <string name="permissions_grant">Grant permissions</string>
+</resources>
