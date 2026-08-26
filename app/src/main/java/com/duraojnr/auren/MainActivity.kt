@@ -3,45 +3,32 @@ package com.duraojnr.auren
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import com.duraojnr.auren.ui.theme.AurenTheme
+import com.duraojnr.auren.permissions.PermissionsGate
+import com.duraojnr.auren.ui.MainScaffold
+import com.duraojnr.auren.ui.onboarding.OnboardingScreen
+import com.duraojnr.auren.ui.splash.SplashScreen
+import com.duraojnr.auren.ui.theme.AudioAppTheme
+
+private enum class Stage { SPLASH, ONBOARDING, MAIN }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
         setContent {
-            AurenTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
+            AudioAppTheme {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    var stage by remember { mutableStateOf(Stage.SPLASH) }
+                    when (stage) {
+                        Stage.SPLASH -> SplashScreen(onFinish = { stage = Stage.ONBOARDING })
+                        Stage.ONBOARDING -> OnboardingScreen(onFinish = { stage = Stage.MAIN })
+                        Stage.MAIN -> PermissionsGate { MainScaffold() }
+                    }
                 }
             }
         }
-    }
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    AurenTheme {
-        Greeting("Android")
     }
 }
