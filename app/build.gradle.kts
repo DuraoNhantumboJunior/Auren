@@ -1,6 +1,8 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    id("com.google.devtools.ksp") version "2.2.10-2.0.2" // versão confirmada para Kotlin 2.2.10
+
 }
 
 android {
@@ -44,6 +46,22 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+
+    // --- leitor local (ExoPlayer + estado do PlayerViewModel) ---
+    // adicionadas para esta fase — as três linhas novas abaixo:
+    implementation("androidx.media3:media3-exoplayer:1.4.1")
+    implementation("androidx.media3:media3-session:1.4.1")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.4")
+    // normalmente já vem transitivamente com media3-session — só é preciso
+    // se o Android Studio assinalar MoreExecutors/ListenableFuture como
+    // "não resolvido" em PlayerConnection.kt
+    implementation("com.google.guava:guava:33.3.1-android")
+
+    // --- playlists (Room) ---
+    implementation("androidx.room:room-runtime:2.8.4")
+    implementation("androidx.room:room-ktx:2.8.4")
+    ksp("androidx.room:room-compiler:2.8.4")
+
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
