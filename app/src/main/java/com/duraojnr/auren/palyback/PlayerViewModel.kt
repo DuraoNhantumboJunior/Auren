@@ -1,0 +1,207 @@
+package com.duraojnr.auren.playback
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.duraojnr.auren.data.AurenDatabase
+import com.duraojnr.auren.data.LocalTrack
+import com.duraojnr.auren.data.LocalTrackRepository
+import com.duraojnr.auren.data.PlaylistEntity
+import com.duraojnr.auren.data.PlaylistTrackEntity
+import com.duraojnr.auren.data.groupedByAlbum
+import com.duraojnr.auren.data.groupedByArtist
+import com.duraojnr.auren.data.matchingSearch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+enum class CategoryFilter { ALL, ARTISTS, ALBUMS, PLAYLISTS }
+
+data class PlayerUiState(
+    val allTracks: List<LocalTrack> = emptyList(),
+    val queue: List<LocalTrack> = emptyList(),
+    val currentTrack: LocalTrack? = null,
+    val isPlaying: Boolean = false,
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L,
+    val availableOutputs: List<AudioOutput> = emptyList(),
+    val selectedOutput: AudioOutput? = null,
+    val connected: Boolean = false,
+    val searchQuery: String = "",
+    val category: CategoryFilter = CategoryFilter.ALL,
+    val playlists: List<PlaylistEntity> = emptyList(),
+    val selectedPlaylistId: Long? = null,
+    val playlistTracks: List<LocalTrack> = emptyList(),
+    val sleepTimerMinutesRemaining: Int? = null,
+) {
+    val visibleTracks: List<LocalTrack>
+        get() = allTracks.matchingSearch(searchQuery)
+}
+
+class PlayerViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val connection = PlayerConnection(application)
+    private val playlistDao = AurenDatabase.get(application).playlistDao()
+
+    private val _uiState = MutableStateFlow(PlayerUiState())
+    val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
+
+    private var sleepTimerJob: Job? = null
+
+    fun loadLibrary() {
+        connection.connect(
+            onReady = {
+                val outputs = connection.availableOutputs()
+                _uiState.value = _uiState.value.copy(
+                    connected = true,
+                    availableOutputs = outputs,
+                    selectedOutput = outputs.firstOrNull(),
+                )
+            },
+            onPlaybackStateChanged = { isPlaying ->
+                _uiState.value = _uiState.value.copy(isPlaying = isPlaying)
+            },
+            onCurrentMediaIdChanged = { mediaId ->
+                val track = _uiState.value.queue.firstOrNull { it.id.toString() == mediaId }
+                if (track != null) _uiState.value = _uiState.value.copy(currentTrack = track)
+            },
+        )
+
+        viewModelScope.launch {
+            val tracks = LocalTrackRepository.loadTracks(getApplication())
+            _uiState.value = _uiState.value.copy(allTracks = tracks)
+        }
+
+        viewModelScope.launch {
+            playlistDao.observePlaylists().collect { playlists ->
+                _uiState.value = _uiState.value.copy(playlists = playlists)
+            }
+        }
+
+        // posição/duração para a barra de progresso do ecrã "A tocar"
+        viewModelScope.launch {
+            while (true) {
+                delay(500)
+                _uiState.value = _uiState.value.copy(
+                    positionMs = connection.currentPositionMs,
+                    durationMs = connection.durationMs,
+                )
+            }
+        }
+    }
+
+    // --- reprodução ---
+
+    /** Toca [tracks] como fila, a partir de [startIndex] — usado por "tocar tudo" e ao tocar numa faixa dentro de uma lista. */
+    fun playCollection(tracks: List<LocalTrack>, startIndex: Int = 0) {
+        if (tracks.isEmpty()) return
+        connection.playQueue(tracks, startIndex)
+        _uiState.value = _uiState.value.copy(queue = tracks, currentTrack = tracks[startIndex])
+    }
+
+    fun selectTrackInCollection(collection: List<LocalTrack>, track: LocalTrack) {
+        val index = collection.indexOfFirst { it.id == track.id }
+        if (index >= 0) playCollection(collection, index)
+    }
+
+    fun togglePlayPause() = connection.togglePlayPause()
+    fun next() = connection.skipToNext()
+    fun previous() = connection.skipToPrevious()
+    fun seekTo(positionMs: Long) = connection.seekTo(positionMs)
+
+    fun selectOutput(output: AudioOutput) {
+        connection.selectOutput(output)
+        _uiState.value = _uiState.value.copy(selectedOutput = output)
+    }
+
+    // --- pesquisa e categorias ---
+
+    fun setSearchQuery(query: String) {
+        _uiState.value = _uiState.value.copy(searchQuery = query)
+    }
+
+    fun setCategory(category: CategoryFilter) {
+        _uiState.value = _uiState.value.copy(category = category, selectedPlaylistId = null)
+    }
+
+    fun groupedByArtist() = _uiState.value.visibleTracks.groupedByArtist()
+    fun groupedByAlbum() = _uiState.value.visibleTracks.groupedByAlbum()
+
+    // --- playlists ---
+
+    fun createPlaylist(name: String) {
+        viewModelScope.launch { playlistDao.insertPlaylist(PlaylistEntity(name = name)) }
+    }
+
+    fun deletePlaylist(playlistId: Long) {
+        viewModelScope.launch {
+            playlistDao.deletePlaylist(playlistId)
+            if (_uiState.value.selectedPlaylistId == playlistId) closePlaylist()
+        }
+    }
+
+    fun openPlaylist(playlistId: Long) {
+        _uiState.value = _uiState.value.copy(selectedPlaylistId = playlistId)
+        refreshPlaylistTracks(playlistId)
+    }
+
+    fun closePlaylist() {
+        _uiState.value = _uiState.value.copy(selectedPlaylistId = null, playlistTracks = emptyList())
+    }
+
+    fun addTracksToPlaylist(playlistId: Long, tracks: List<LocalTrack>) {
+        viewModelScope.launch {
+            tracks.forEach { track ->
+                val position = playlistDao.nextPosition(playlistId)
+                playlistDao.addTrackToPlaylist(PlaylistTrackEntity(playlistId, track.id, position))
+            }
+            refreshPlaylistTracks(playlistId)
+        }
+    }
+
+    fun removeFromPlaylist(playlistId: Long, track: LocalTrack) {
+        viewModelScope.launch {
+            playlistDao.removeTrackFromPlaylist(playlistId, track.id)
+            refreshPlaylistTracks(playlistId)
+        }
+    }
+
+    private fun refreshPlaylistTracks(playlistId: Long) {
+        viewModelScope.launch {
+            val ids = playlistDao.getTrackIds(playlistId).toSet()
+            val tracks = _uiState.value.allTracks.filter { it.id in ids }
+            _uiState.value = _uiState.value.copy(playlistTracks = tracks)
+        }
+    }
+
+    // --- temporizador ---
+
+    fun setSleepTimer(minutes: Int) {
+        sleepTimerJob?.cancel()
+        _uiState.value = _uiState.value.copy(sleepTimerMinutesRemaining = minutes)
+        sleepTimerJob = viewModelScope.launch {
+            var remaining = minutes
+            while (remaining > 0) {
+                delay(60_000)
+                remaining--
+                _uiState.value = _uiState.value.copy(sleepTimerMinutesRemaining = remaining)
+            }
+            if (connection.isPlaying) connection.togglePlayPause()
+            _uiState.value = _uiState.value.copy(sleepTimerMinutesRemaining = null)
+        }
+    }
+
+    fun cancelSleepTimer() {
+        sleepTimerJob?.cancel()
+        sleepTimerJob = null
+        _uiState.value = _uiState.value.copy(sleepTimerMinutesRemaining = null)
+    }
+
+    override fun onCleared() {
+        sleepTimerJob?.cancel()
+        connection.release()
+    }
+}
