@@ -1,3 +1,43 @@
 <resources>
     <string name="app_name">Auren</string>
+
+    <string name="nav_player">Leitor</string>
+    <string name="nav_discover">Descobrir</string>
+    <string name="channel_label">CANAL</string>
+
+    <string name="search_placeholder">Pesquisar músicas, artistas, álbuns…</string>
+
+    <string name="category_all">Todas</string>
+    <string name="category_artists">Artistas</string>
+    <string name="category_albums">Álbuns</string>
+    <string name="category_playlists">Playlists</string>
+
+    <string name="play_all">▶ Tocar tudo</string>
+    <string name="now_playing_track_label">a tocar</string>
+
+    <string name="empty_no_music">Nenhuma música encontrada</string>
+    <string name="empty_no_artists">Nenhum artista encontrado</string>
+    <string name="empty_no_albums">Nenhum álbum encontrado</string>
+    <string name="empty_no_playlists">Ainda não tens playlists</string>
+    <string name="empty_playlist_tracks">Ainda não tens músicas nesta playlist</string>
+
+    <string name="new_playlist_placeholder">Nome da nova playlist</string>
+    <string name="create">Criar</string>
+    <string name="add_tracks">Adicionar</string>
+    <string name="done">Concluir</string>
+
+    <string name="sleep_timer_button">Temporizador</string>
+    <string name="sleep_timer_minutes_option">%1$d minutos</string>
+    <string name="sleep_timer_cancel">Cancelar temporizador</string>
+
+    <string name="output_speaker">Altifalante</string>
+    <string name="output_headphones">Auscultadores</string>
+
+    <string name="now_playing_label">A TOCAR</string>
+    <string name="up_next_label">A seguir</string>
+    <string name="nothing_playing">Nada a tocar</string>
+
+    <string name="permissions_title">Precisamos de algumas permissões</string>
+    <string name="permissions_body">Para tocar as tuas músicas, mostrar os controlos na notificação e detetar colunas Bluetooth, o Auren precisa de acesso ao armazenamento, notificações e Bluetooth.</string>
+    <string name="permissions_grant">Conceder permissões</string>
 </resources>
