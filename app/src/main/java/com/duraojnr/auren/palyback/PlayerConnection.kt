@@ -17,18 +17,39 @@ enum class OutputKind { SPEAKER, BLUETOOTH, WIRED_HEADSET }
 
 data class AudioOutput(val kind: OutputKind, val label: String, val deviceInfo: AudioDeviceInfo?)
 
+/** Restored session state, read back from an already-running PlaybackService on (re)connect. */
+data class RestoredSession(
+    val queue: List<LocalTrack>,
+    val currentIndex: Int,
+    val isPlaying: Boolean,
+    val positionMs: Long,
+    val durationMs: Long,
+)
+
 private fun LocalTrack.toMediaItem(): MediaItem =
     MediaItem.Builder()
         .setUri(contentUri)
         .setMediaId(id.toString())
         .setMediaMetadata(
-            MediaMetadata.Builder()
-                .setTitle(title)
-                .setArtist(artist)
-                .setAlbumTitle(album)
-                .build(),
+            MediaMetadata.Builder().setTitle(title).setArtist(artist).setAlbumTitle(album).build(),
         )
         .build()
+
+/** Rebuilds a LocalTrack purely from what the session already knows — used so
+ *  the queue/current track survive the app process being recreated while
+ *  PlaybackService keeps running in the background. */
+private fun MediaItem.toLocalTrackOrNull(): LocalTrack? {
+    val id = mediaId.toLongOrNull() ?: return null
+    val uri = localConfiguration?.uri ?: return null
+    return LocalTrack(
+        id = id,
+        title = mediaMetadata.title?.toString() ?: "",
+        artist = mediaMetadata.artist?.toString() ?: "",
+        album = mediaMetadata.albumTitle?.toString() ?: "",
+        durationMs = 0L,
+        contentUri = uri,
+    )
+}
 
 /**
  * The app's connection to PlaybackService. Everyday controls (play,
@@ -41,7 +62,7 @@ class PlayerConnection(private val context: Context) {
     private var controller: MediaController? = null
 
     fun connect(
-        onReady: () -> Unit,
+        onReady: (restored: RestoredSession) -> Unit,
         onPlaybackStateChanged: (isPlaying: Boolean) -> Unit,
         onCurrentMediaIdChanged: (mediaId: String?) -> Unit,
     ) {
@@ -58,7 +79,18 @@ class PlayerConnection(private val context: Context) {
                     onCurrentMediaIdChanged(mediaItem?.mediaId)
                 }
             })
-            onReady()
+            // Rebuild whatever is ALREADY playing in the service — this is what makes
+            // the mini-player/Now Playing screen survive returning to the app.
+            val queue = (0 until c.mediaItemCount).mapNotNull { c.getMediaItemAt(it).toLocalTrackOrNull() }
+            onReady(
+                RestoredSession(
+                    queue = queue,
+                    currentIndex = c.currentMediaItemIndex,
+                    isPlaying = c.isPlaying,
+                    positionMs = c.currentPosition,
+                    durationMs = c.duration.takeIf { it > 0 } ?: 0L,
+                ),
+            )
         }, MoreExecutors.directExecutor())
     }
 
@@ -103,8 +135,6 @@ class PlayerConnection(private val context: Context) {
     }
 
     fun selectOutput(output: AudioOutput) {
-        // ExoPlayer-specific API — not on the common Player interface, so
-        // this talks directly to the player instance inside PlaybackService.
         PlaybackService.activePlayer?.setPreferredAudioDevice(output.deviceInfo)
     }
 

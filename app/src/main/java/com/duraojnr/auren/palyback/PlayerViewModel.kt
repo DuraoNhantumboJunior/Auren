@@ -53,12 +53,20 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun loadLibrary() {
         connection.connect(
-            onReady = {
+            onReady = { restored ->
                 val outputs = connection.availableOutputs()
                 _uiState.value = _uiState.value.copy(
                     connected = true,
                     availableOutputs = outputs,
                     selectedOutput = outputs.firstOrNull(),
+                    // Se o serviço já tinha uma fila a tocar (app recriada em segundo
+                    // plano), isto restaura o mini-player/"A tocar" sem depender de
+                    // uma futura mudança de faixa que pode nunca chegar.
+                    queue = restored.queue.ifEmpty { _uiState.value.queue },
+                    currentTrack = restored.queue.getOrNull(restored.currentIndex) ?: _uiState.value.currentTrack,
+                    isPlaying = restored.isPlaying,
+                    positionMs = restored.positionMs,
+                    durationMs = restored.durationMs,
                 )
             },
             onPlaybackStateChanged = { isPlaying ->
