@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.duraojnr.auren.ui.theme.AppColors
@@ -29,6 +30,7 @@ import kotlin.math.sin
  * Animated loading screen: a small equalizer of pulsing bars plus the
  * wordmark fading in. Auto-advances to onboarding after [durationMillis].
  */
+
 @Composable
 fun SplashScreen(durationMillis: Long = 1800L, onFinish: () -> Unit) {
     val wordmarkAlpha = remember { Animatable(0f) }
