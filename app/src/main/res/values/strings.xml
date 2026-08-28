@@ -4,6 +4,8 @@
 
     <string name="nav_player">Leitor</string>
     <string name="nav_discover">Descobrir</string>
+    <string name="nav_settings">Definições</string>
+    <string name="settings_output_section">Saída de áudio</string>
     <string name="channel_label">CANAL</string>
 
     <string name="search_placeholder">Pesquisar músicas, artistas, álbuns…</string>
@@ -33,6 +35,10 @@
 
     <string name="output_speaker">Altifalante</string>
     <string name="output_headphones">Auscultadores</string>
+
+    <string name="discover_missing_api_key">Ainda não configuraste a chave da YouTube Data API. Adiciona YOUTUBE_API_KEY ao teu local.properties.</string>
+    <string name="discover_close_video">Fechar vídeo ✕</string>
+    <string name="discover_video_unavailable">Este vídeo não permite reprodução incorporada (definição do dono do canal) — experimenta outro resultado.</string>
 
     <string name="now_playing_label">A TOCAR</string>
     <string name="up_next_label">A seguir</string>
