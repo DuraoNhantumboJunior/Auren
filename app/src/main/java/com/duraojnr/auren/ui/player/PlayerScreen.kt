@@ -16,25 +16,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.duraojnr.auren.R
-import com.duraojnr.auren.data.AlbumGroup
-import com.duraojnr.auren.data.ArtistGroup
 import com.duraojnr.auren.data.LocalTrack
-import com.duraojnr.auren.data.PlaylistEntity
 import com.duraojnr.auren.data.toMinutesSeconds
-import com.duraojnr.auren.playback.AudioOutput
 import com.duraojnr.auren.playback.CategoryFilter
 import com.duraojnr.auren.playback.PlayerViewModel
 import com.duraojnr.auren.ui.components.AlbumArt
+import com.duraojnr.auren.ui.components.GlassCard
 import com.duraojnr.auren.ui.components.SplitWaveform
 import com.duraojnr.auren.ui.theme.AppColors
 
 /** NOTE: loadLibrary() is triggered once from MainScaffold (which owns this same
  *  ViewModel instance), so the mini-player/Now Playing overlay work even when
  *  the user hasn't opened this tab yet. */
+@Preview
 @Composable
 fun PlayerScreen(modifier: Modifier = Modifier, viewModel: PlayerViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsState()
@@ -51,9 +50,7 @@ fun PlayerScreen(modifier: Modifier = Modifier, viewModel: PlayerViewModel = vie
         SearchBar(query = state.searchQuery, onQueryChange = viewModel::setSearchQuery)
         CategoryChips(selected = state.category, onSelect = viewModel::setCategory)
 
-        if (state.availableOutputs.isNotEmpty()) {
-            OutputPicker(state.availableOutputs, state.selectedOutput, viewModel::selectOutput)
-        }
+        // Seletor de saída de áudio: agora vive em Definições, não no ecrã principal.
 
         Spacer(Modifier.height(4.dp))
 
@@ -99,24 +96,28 @@ fun PlayerScreen(modifier: Modifier = Modifier, viewModel: PlayerViewModel = vie
 
 @Composable
 private fun SearchBar(query: String, onQueryChange: (String) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)
-            .background(AppColors.Surface, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    GlassCard(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+        cornerRadius = 14.dp,
     ) {
-        Text("⌕", color = AppColors.MutedDim, fontSize = 14.sp)
-        Spacer(Modifier.width(8.dp))
-        androidx.compose.foundation.text.BasicTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            singleLine = true,
-            textStyle = androidx.compose.ui.text.TextStyle(color = AppColors.TextPrimary, fontSize = 13.sp),
-            modifier = Modifier.weight(1f),
-            decorationBox = { inner ->
-                if (query.isEmpty()) Text(stringResource(R.string.search_placeholder), color = AppColors.MutedDim, fontSize = 13.sp)
-                inner()
-            },
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("⌕", color = AppColors.MutedDim, fontSize = 14.sp)
+            Spacer(Modifier.width(8.dp))
+            androidx.compose.foundation.text.BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(color = AppColors.TextPrimary, fontSize = 13.sp),
+                modifier = Modifier.weight(1f),
+                decorationBox = { inner ->
+                    if (query.isEmpty()) Text(stringResource(R.string.search_placeholder), color = AppColors.MutedDim, fontSize = 13.sp)
+                    inner()
+                },
+            )
+        }
     }
 }
 
@@ -135,26 +136,23 @@ private fun CategoryChips(selected: CategoryFilter, onSelect: (CategoryFilter) -
     ) {
         items(labels) { (filter, label) ->
             val active = filter == selected
-            Box(
-                modifier = Modifier.background(if (active) AppColors.Signal else AppColors.Surface, RoundedCornerShape(10.dp))
-                    .clickable { onSelect(filter) }.padding(horizontal = 14.dp, vertical = 7.dp),
-            ) {
-                Text(label, color = if (active) Color(0xFF161206) else AppColors.Muted, fontSize = 12.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
-            }
-        }
-    }
-}
-
-@Composable
-private fun OutputPicker(outputs: List<AudioOutput>, selected: AudioOutput?, onSelect: (AudioOutput) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        outputs.forEach { output ->
-            val active = output == selected
-            Box(
-                modifier = Modifier.background(if (active) AppColors.ChannelB else AppColors.Surface, RoundedCornerShape(10.dp))
-                    .clickable { onSelect(output) }.padding(horizontal = 12.dp, vertical = 6.dp),
-            ) {
-                Text(output.label, color = if (active) Color(0xFF06211D) else AppColors.Muted, fontSize = 11.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
+            // O chip ativo fica sólido (cor de destaque) — só os inativos usam vidro,
+            // tal como no Apple Music (a aba selecionada não é translúcida).
+            if (active) {
+                Box(
+                    modifier = Modifier.background(AppColors.Signal, RoundedCornerShape(10.dp))
+                        .clickable { onSelect(filter) }.padding(horizontal = 14.dp, vertical = 7.dp),
+                ) {
+                    Text(label, color = Color(0xFF161206), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            } else {
+                GlassCard(cornerRadius = 10.dp) {
+                    Box(
+                        modifier = Modifier.clickable { onSelect(filter) }.padding(horizontal = 14.dp, vertical = 7.dp),
+                    ) {
+                        Text(label, color = AppColors.Muted, fontSize = 12.sp)
+                    }
+                }
             }
         }
     }
@@ -162,6 +160,7 @@ private fun OutputPicker(outputs: List<AudioOutput>, selected: AudioOutput?, onS
 
 @Composable
 private fun PlayAllButton(onClick: () -> Unit) {
+    // Botão de ação principal — sólido de propósito, como o "Sign In" do Apple Music.
     Box(
         modifier = Modifier.background(AppColors.Signal, RoundedCornerShape(10.dp)).clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
@@ -244,17 +243,19 @@ private fun PlaylistsSection(
     var newName by remember { mutableStateOf("") }
     Column(Modifier.padding(horizontal = 20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.foundation.text.BasicTextField(
-                value = newName,
-                onValueChange = { newName = it },
-                singleLine = true,
-                textStyle = androidx.compose.ui.text.TextStyle(color = AppColors.TextPrimary, fontSize = 13.sp),
-                modifier = Modifier.weight(1f).background(AppColors.Surface, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
-                decorationBox = { inner ->
-                    if (newName.isEmpty()) Text(stringResource(R.string.new_playlist_placeholder), color = AppColors.MutedDim, fontSize = 13.sp)
-                    inner()
-                },
-            )
+            GlassCard(modifier = Modifier.weight(1f), cornerRadius = 10.dp) {
+                androidx.compose.foundation.text.BasicTextField(
+                    value = newName,
+                    onValueChange = { newName = it },
+                    singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(color = AppColors.TextPrimary, fontSize = 13.sp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                    decorationBox = { inner ->
+                        if (newName.isEmpty()) Text(stringResource(R.string.new_playlist_placeholder), color = AppColors.MutedDim, fontSize = 13.sp)
+                        inner()
+                    },
+                )
+            }
             Spacer(Modifier.width(8.dp))
             Box(
                 modifier = Modifier.background(AppColors.Signal, RoundedCornerShape(10.dp))
@@ -272,13 +273,14 @@ private fun PlaylistsSection(
     } else {
         LazyColumn(contentPadding = PaddingValues(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(state.playlists, key = { it.id }) { playlist ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().background(AppColors.Surface, RoundedCornerShape(12.dp))
-                        .clickable { onOpenPlaylist(playlist.id) }.padding(horizontal = 14.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(playlist.name, color = AppColors.TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                    Text("✕", color = AppColors.MutedDim, fontSize = 13.sp, modifier = Modifier.clickable { onDeletePlaylist(playlist.id) }.padding(6.dp))
+                GlassCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 12.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { onOpenPlaylist(playlist.id) }.padding(horizontal = 14.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(playlist.name, color = AppColors.TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                        Text("✕", color = AppColors.MutedDim, fontSize = 13.sp, modifier = Modifier.clickable { onDeletePlaylist(playlist.id) }.padding(6.dp))
+                    }
                 }
             }
         }
@@ -326,16 +328,18 @@ private fun PlaylistDetail(
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(pickable, key = { it.id }) { track ->
                     val checked = track.id in selectedIds
-                    Row(
-                        Modifier.fillMaxWidth().background(AppColors.Surface, RoundedCornerShape(10.dp))
-                            .clickable { selectedIds = if (checked) selectedIds - track.id else selectedIds + track.id }
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(if (checked) "☑" else "☐", color = if (checked) AppColors.Signal else AppColors.MutedDim, modifier = Modifier.padding(end = 10.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(track.title, color = AppColors.TextPrimary, fontSize = 13.sp)
-                            Text(track.artist, color = AppColors.MutedDim, fontSize = 11.sp)
+                    GlassCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 10.dp) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .clickable { selectedIds = if (checked) selectedIds - track.id else selectedIds + track.id }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(if (checked) "☑" else "☐", color = if (checked) AppColors.Signal else AppColors.MutedDim, modifier = Modifier.padding(end = 10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(track.title, color = AppColors.TextPrimary, fontSize = 13.sp)
+                                Text(track.artist, color = AppColors.MutedDim, fontSize = 11.sp)
+                            }
                         }
                     }
                 }
@@ -349,25 +353,22 @@ private fun PlaylistDetail(
             Row(Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) { PlayAllButton(onPlayAll) }
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(tracks, key = { it.id }) { track ->
-                    Row(
-                        Modifier.fillMaxWidth().background(AppColors.Surface, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f).clickable { onTrackClick(track) }) {
-                            Text(track.title, color = AppColors.TextPrimary, fontSize = 13.sp)
-                            Text(track.artist, color = AppColors.MutedDim, fontSize = 11.sp)
+                    GlassCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 12.dp) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f).clickable { onTrackClick(track) }) {
+                                Text(track.title, color = AppColors.TextPrimary, fontSize = 13.sp)
+                                Text(track.artist, color = AppColors.MutedDim, fontSize = 11.sp)
+                            }
+                            Text("✕", color = AppColors.MutedDim, fontSize = 14.sp, modifier = Modifier.clickable { onRemove(track) }.padding(start = 8.dp))
                         }
-                        Text("✕", color = AppColors.MutedDim, fontSize = 14.sp, modifier = Modifier.clickable { onRemove(track) }.padding(start = 8.dp))
                     }
                 }
             }
         }
     }
-}
-
-@Composable
-private fun SectionHeader(text: String) {
-    Text(text, color = AppColors.MutedDim, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
 }
 
 @Composable
@@ -379,20 +380,21 @@ private fun EmptyState(message: String) {
 
 @Composable
 private fun TrackRow(track: LocalTrack, isPlaying: Boolean, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().background(AppColors.Surface, RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AlbumArt(uri = track.contentUri, sizeDp = 40)
-        Spacer(Modifier.width(10.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(track.title, color = AppColors.TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
-            Text(track.artist, color = AppColors.MutedDim, fontSize = 11.5.sp)
-        }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(track.durationMs.toMinutesSeconds(), color = AppColors.Muted, fontSize = 11.sp)
-            if (isPlaying) Text(stringResource(R.string.now_playing_track_label), color = AppColors.Signal, fontSize = 10.sp)
+    GlassCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 12.dp) {
+        Row(
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AlbumArt(uri = track.contentUri, sizeDp = 40)
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(track.title, color = AppColors.TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+                Text(track.artist, color = AppColors.MutedDim, fontSize = 11.5.sp)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(track.durationMs.toMinutesSeconds(), color = AppColors.Muted, fontSize = 11.sp)
+                if (isPlaying) Text(stringResource(R.string.now_playing_track_label), color = AppColors.Signal, fontSize = 10.sp)
+            }
         }
     }
 }
@@ -411,14 +413,14 @@ private fun TopBarWithTimer(sleepMinutes: Int?, onSetTimer: (Int) -> Unit, onCan
             Text(stringResource(R.string.nav_player), color = AppColors.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
         }
         Box {
-            Box(
-                modifier = Modifier.background(AppColors.Surface, RoundedCornerShape(10.dp)).clickable { menuOpen = true }.padding(horizontal = 12.dp, vertical = 8.dp),
-            ) {
-                Text(
-                    text = sleepMinutes?.let { "⏱ ${it}min" } ?: "⏱ ${stringResource(R.string.sleep_timer_button)}",
-                    color = if (sleepMinutes != null) AppColors.Signal else AppColors.Muted,
-                    fontSize = 11.sp,
-                )
+            GlassCard(cornerRadius = 10.dp) {
+                Box(modifier = Modifier.clickable { menuOpen = true }.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Text(
+                        text = sleepMinutes?.let { "⏱ ${it}min" } ?: "⏱ ${stringResource(R.string.sleep_timer_button)}",
+                        color = if (sleepMinutes != null) AppColors.Signal else AppColors.Muted,
+                        fontSize = 11.sp,
+                    )
+                }
             }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 listOf(15, 30, 45, 60).forEach { minutes ->

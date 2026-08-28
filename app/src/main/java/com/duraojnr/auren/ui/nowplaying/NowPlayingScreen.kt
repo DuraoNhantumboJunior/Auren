@@ -88,18 +88,34 @@ fun NowPlayingScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("⏮", fontSize = 24.sp, color = AppColors.TextPrimary, modifier = Modifier.clickable { onPrevious() }.padding(20.dp))
-            Text(if (isPlaying) "⏸" else "▶", fontSize = 32.sp, color = AppColors.Signal, modifier = Modifier.clickable { onTogglePlay() }.padding(20.dp))
+            com.duraojnr.auren.ui.components.NeumorphicButton(
+                onClick = onTogglePlay,
+                modifier = Modifier.size(72.dp),
+            ) {
+                Text(if (isPlaying) "⏸" else "▶", fontSize = 26.sp, color = AppColors.Signal)
+            }
             Text("⏭", fontSize = 24.sp, color = AppColors.TextPrimary, modifier = Modifier.clickable { onNext() }.padding(20.dp))
         }
 
         Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             outputs.forEach { output ->
                 val active = output == selectedOutput
-                Box(
-                    modifier = Modifier.background(if (active) AppColors.ChannelB else AppColors.Surface, RoundedCornerShape(10.dp))
-                        .clickable { onSelectOutput(output) }.padding(horizontal = 12.dp, vertical = 6.dp),
-                ) {
-                    Text(output.label, color = if (active) androidx.compose.ui.graphics.Color(0xFF06211D) else AppColors.Muted, fontSize = 11.sp)
+                if (active) {
+                    Box(
+                        modifier = Modifier.background(AppColors.ChannelB, RoundedCornerShape(10.dp))
+                            .clickable { onSelectOutput(output) }.padding(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                        Text(output.label, color = androidx.compose.ui.graphics.Color(0xFF06211D), fontSize = 11.sp)
+                    }
+                } else {
+                    com.duraojnr.auren.ui.components.GlassCard(cornerRadius = 10.dp) {
+                        Text(
+                            output.label,
+                            color = AppColors.Muted,
+                            fontSize = 11.sp,
+                            modifier = Modifier.clickable { onSelectOutput(output) }.padding(horizontal = 12.dp, vertical = 6.dp),
+                        )
+                    }
                 }
             }
         }
