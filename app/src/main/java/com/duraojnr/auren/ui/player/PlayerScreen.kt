@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -33,7 +32,6 @@ import com.duraojnr.auren.ui.theme.AppColors
 /** NOTE: loadLibrary() is triggered once from MainScaffold (which owns this same
  *  ViewModel instance), so the mini-player/Now Playing overlay work even when
  *  the user hasn't opened this tab yet. */
-@Preview
 @Composable
 fun PlayerScreen(modifier: Modifier = Modifier, viewModel: PlayerViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsState()
@@ -178,8 +176,11 @@ private fun AllTracksContent(
     onTrackClick: (LocalTrack) -> Unit,
 ) {
     if (tracks.isEmpty()) { EmptyState(stringResource(R.string.empty_no_music)); return }
-    LazyColumn(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { PlayAllButton(onPlayAll); Spacer(Modifier.height(2.dp)) }
+    LazyColumn(
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item { PlayAllButton(onPlayAll) }
         items(tracks, key = { it.id }) { track ->
             TrackRow(track, currentTrackId == track.id && isPlaying, onClick = { onTrackClick(track) })
         }
@@ -195,12 +196,12 @@ private fun GroupedContent(
     emptyMessage: String,
 ) {
     if (sections.isEmpty()) { EmptyState(emptyMessage); return }
-    LazyColumn(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp)) {
+    LazyColumn(contentPadding = PaddingValues(horizontal = 24.dp, vertical = 4.dp)) {
         sections.forEach { (name, tracks) ->
             item {
-                Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(name, color = AppColors.MutedDim, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    Text("▶", color = AppColors.Signal, fontSize = 13.sp, modifier = Modifier.clickable { onPlayAllInGroup(tracks) }.padding(4.dp))
+                Row(Modifier.fillMaxWidth().padding(top = 28.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(name, color = AppColors.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text("▶", color = AppColors.Signal, fontSize = 14.sp, modifier = Modifier.clickable { onPlayAllInGroup(tracks) }.padding(4.dp))
                 }
             }
             items(tracks, key = { it.id }) { track ->
@@ -388,8 +389,8 @@ private fun TrackRow(track: LocalTrack, isPlaying: Boolean, onClick: () -> Unit)
             AlbumArt(uri = track.contentUri, sizeDp = 40)
             Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(track.title, color = AppColors.TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
-                Text(track.artist, color = AppColors.MutedDim, fontSize = 11.5.sp)
+                Text(track.title, color = AppColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(track.artist, color = AppColors.Muted, fontSize = 12.sp)
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(track.durationMs.toMinutesSeconds(), color = AppColors.Muted, fontSize = 11.sp)
