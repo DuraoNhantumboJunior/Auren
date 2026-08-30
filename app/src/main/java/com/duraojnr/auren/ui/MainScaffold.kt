@@ -1,14 +1,18 @@
 package com.duraojnr.auren.ui
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -18,12 +22,14 @@ import com.duraojnr.auren.R
 import com.duraojnr.auren.data.LocalTrack
 import com.duraojnr.auren.playback.PlayerViewModel
 import com.duraojnr.auren.ui.components.AlbumArt
-import com.duraojnr.auren.ui.components.GlassCard
+import com.duraojnr.auren.ui.components.HazeGlassBar
 import com.duraojnr.auren.ui.discover.DiscoverScreen
 import com.duraojnr.auren.ui.nowplaying.NowPlayingScreen
 import com.duraojnr.auren.ui.player.PlayerScreen
 import com.duraojnr.auren.ui.settings.SettingsScreen
 import com.duraojnr.auren.ui.theme.AppColors
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 
 private enum class Tab { PLAYER, DISCOVER, SETTINGS }
 
@@ -34,6 +40,7 @@ fun MainScaffold(startWithNowPlaying: Boolean = false, onNowPlayingConsumed: () 
 
     val viewModel: PlayerViewModel = viewModel()
     val state by viewModel.uiState.collectAsState()
+    val hazeState = remember { HazeState() }
 
     LaunchedEffect(Unit) { viewModel.loadLibrary() }
 
@@ -45,8 +52,19 @@ fun MainScaffold(startWithNowPlaying: Boolean = false, onNowPlayingConsumed: () 
     }
 
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().background(AppColors.Bg)) {
-            Box(Modifier.weight(1f)) {
+        // Fundo com um gradiente radial muito subtil — quase impercetível,
+        // tal como o Apple Music, em vez de um preto/cinza totalmente chapado.
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.radialGradient(
+                    colors = listOf(AppColors.SurfaceRaised.copy(alpha = 0.35f), AppColors.Bg),
+                    radius = 900f,
+                ),
+            ),
+        )
+
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).hazeSource(hazeState)) {
                 when (tab) {
                     Tab.PLAYER -> PlayerScreen(viewModel = viewModel)
                     Tab.DISCOVER -> DiscoverScreen()
@@ -59,13 +77,14 @@ fun MainScaffold(startWithNowPlaying: Boolean = false, onNowPlayingConsumed: () 
             }
             if (state.currentTrack != null) {
                 MiniPlayer(
+                    hazeState = hazeState,
                     track = state.currentTrack,
                     isPlaying = state.isPlaying,
                     onClick = { showNowPlaying = true },
                     onTogglePlay = viewModel::togglePlayPause,
                 )
             }
-            BottomNavBar(current = tab, onSelect = { tab = it })
+            BottomNavBar(hazeState = hazeState, current = tab, onSelect = { tab = it })
         }
 
         if (showNowPlaying) {
@@ -89,16 +108,27 @@ fun MainScaffold(startWithNowPlaying: Boolean = false, onNowPlayingConsumed: () 
     }
 }
 
+/** Ligeiro "encolher" ao tocar — mais próximo do toque do iOS do que o ripple do Material. */
 @Composable
-private fun MiniPlayer(track: LocalTrack?, isPlaying: Boolean, onClick: () -> Unit, onTogglePlay: () -> Unit) {
+private fun pressScaleModifier(interactionSource: androidx.compose.foundation.interaction.InteractionSource): Modifier {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.94f else 1f, label = "press-scale")
+    return Modifier.graphicsLayer { scaleX = scale; scaleY = scale }
+}
+
+@Composable
+private fun MiniPlayer(hazeState: HazeState, track: LocalTrack?, isPlaying: Boolean, onClick: () -> Unit, onTogglePlay: () -> Unit) {
     if (track == null) return
-    GlassCard(
+    val interactionSource = remember { MutableInteractionSource() }
+    HazeGlassBar(
+        hazeState = hazeState,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .padding(bottom = 6.dp)
-            .clickable(onClick = onClick),
-        cornerRadius = 18.dp,
+            .then(pressScaleModifier(interactionSource))
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
+        cornerRadius = 16.dp,
     ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             AlbumArt(uri = track.contentUri, sizeDp = 40)
@@ -121,23 +151,26 @@ private fun MiniPlayer(track: LocalTrack?, isPlaying: Boolean, onClick: () -> Un
 }
 
 @Composable
-private fun BottomNavBar(current: Tab, onSelect: (Tab) -> Unit) {
+private fun BottomNavBar(hazeState: HazeState, current: Tab, onSelect: (Tab) -> Unit) {
     val items = listOf(
         Tab.PLAYER to stringResource(R.string.nav_player),
         Tab.DISCOVER to stringResource(R.string.nav_discover),
         Tab.SETTINGS to stringResource(R.string.nav_settings),
     )
-    GlassCard(
+    HazeGlassBar(
+        hazeState = hazeState,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 14.dp),
         cornerRadius = 20.dp,
     ) {
         Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp)) {
             items.forEach { (t, label) ->
                 val active = t == current
+                val interactionSource = remember { MutableInteractionSource() }
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(t) },
+                        .then(pressScaleModifier(interactionSource))
+                        .clickable(interactionSource = interactionSource, indication = null) { onSelect(t) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(
