@@ -78,6 +78,12 @@ dependencies {
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
     implementation("io.coil-kt:coil-compose:2.6.0") // carregar as miniaturas dos vídeos
 
+    // --- desfoque real de fundo (glassmorphism) ---
+    // API confirmada: rememberHazeState() + Modifier.hazeSource(state) no
+    // conteúdo de fundo, Modifier.hazeEffect(state) { ... } no painel de vidro.
+    implementation("dev.chrisbanes.haze:haze:1.7.2")
+
+
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
