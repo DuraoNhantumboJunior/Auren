@@ -47,4 +47,5 @@
     <string name="permissions_title">Precisamos de algumas permissões</string>
     <string name="permissions_body">Para tocar as tuas músicas, mostrar os controlos na notificação e detetar colunas Bluetooth, o Auren precisa de acesso ao armazenamento, notificações e Bluetooth.</string>
     <string name="permissions_grant">Conceder permissões</string>
+    <string name="splash_tagline">o teu som, os teus canais</string>
 </resources>

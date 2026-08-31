@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,20 +18,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.duraojnr.auren.R
 import com.duraojnr.auren.ui.theme.AppColors
 import kotlinx.coroutines.delay
 import kotlin.math.sin
 
 @Composable
 fun SplashScreen(durationMillis: Long = 1800L, onFinish: () -> Unit) {
-    val wordmarkAlpha = remember { Animatable(0f) }
+    val contentAlpha = remember { Animatable(0f) }
 
     LaunchedEffect(Unit) {
-        wordmarkAlpha.animateTo(1f, animationSpec = tween(600))
+        contentAlpha.animateTo(1f, animationSpec = tween(600))
         delay(durationMillis - 600)
         onFinish()
     }
@@ -42,23 +47,44 @@ fun SplashScreen(durationMillis: Long = 1800L, onFinish: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        EqualizerLoader()
-        Spacer(Modifier.height(24.dp))
-        Text(
-            text = "auren",
-            color = AppColors.TextPrimary.copy(alpha = wordmarkAlpha.value),
-            fontSize = 28.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 3.sp,
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = "o teu som, os teus canais",
-            color = AppColors.MutedDim.copy(alpha = wordmarkAlpha.value),
-            fontSize = 12.sp,
-            textAlign = TextAlign.Center,
-            letterSpacing = 0.5.sp
-        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.alpha(contentAlpha.value)
+        ) {
+            // Logotipo da aplicação
+            Image(
+                painter = painterResource(id = R.drawable.ic_auren),
+                contentDescription = "Logo do Auren",
+                modifier = Modifier.size(64.dp)
+            )
+
+            Spacer(Modifier.height(24.dp))
+
+            // Animação de Equalizador
+            EqualizerLoader()
+
+            Spacer(Modifier.height(24.dp))
+
+            // Marca/Nome do App
+            Text(
+                text = "auren",
+                color = AppColors.TextPrimary,
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 3.sp,
+            )
+
+            Spacer(Modifier.height(6.dp))
+
+            // Slogan/Subtítulo
+            Text(
+                text = stringResource(R.string.splash_tagline), // Ou "o teu som, os teus canais"
+                color = AppColors.MutedDim,
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center,
+                letterSpacing = 0.5.sp
+            )
+        }
     }
 }
 
@@ -82,13 +108,13 @@ private fun EqualizerLoader() {
     Row(
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.height(48.dp),
+        modifier = Modifier.height(36.dp),
     ) {
         bars.forEachIndexed { i, color ->
-            val h = (12 + 20 * (0.5f + 0.5f * sin(phase + i * 1.1f))).dp
+            val h = (10 + 16 * (0.5f + 0.5f * sin(phase + i * 1.1f))).dp
             Box(
                 modifier = Modifier
-                    .width(6.dp)
+                    .width(5.dp)
                     .height(h)
                     .background(color, RoundedCornerShape(3.dp)),
             )

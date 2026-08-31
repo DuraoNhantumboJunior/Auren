@@ -47,4 +47,5 @@
     <string name="permissions_title">We need a few permissions</string>
     <string name="permissions_body">To play your music, show notification controls, and detect Bluetooth speakers, Auren needs access to storage, notifications, and Bluetooth.</string>
     <string name="permissions_grant">Grant permissions</string>
+    <string name="splash_tagline">your sound, your channels</string>
 </resources>
