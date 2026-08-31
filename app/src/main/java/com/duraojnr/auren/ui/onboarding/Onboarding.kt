@@ -1,7 +1,11 @@
 package com.duraojnr.auren.ui.onboarding
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -15,34 +19,32 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.duraojnr.auren.ui.components.GlassCard
 import com.duraojnr.auren.ui.components.SplitWaveform
 import com.duraojnr.auren.ui.theme.AppColors
+import kotlinx.coroutines.launch
 
 private enum class Accent { SIGNAL, CHANNEL_B }
 
 private data class Slide(val eyebrow: String, val title: String, val body: String, val accent: Accent)
 
-// NOTE: no AppColors reference here — this list is built once at file load,
-// outside of any composable, and AppColors properties are @Composable
-// (so they can react to light/dark). The actual Color is resolved with
-// resolveAccent() below, from inside the composable.
 private val slides = listOf(
     Slide(
-        "01 — o conceito",
+        "01 — O CONCEITO",
         "Um som, vários caminhos",
-        "Cada aplicação tem a sua própria voz. Aqui, decides para onde ela vai — colunas, auscultadores, ou o altifalante do telemóvel.",
+        "Cada aplicação tem a sua própria voz. Decida para onde ela vai: colunas, auscultadores ou o altifalante do dispositivo.",
         Accent.SIGNAL,
     ),
     Slide(
-        "02 — o teu leitor",
+        "02 — O TEU LEITOR",
         "A tua música, sempre à mão",
-        "Guarda e organiza as tuas faixas num leitor simples, com controlo total sobre a saída de áudio de cada sessão.",
+        "Organize as suas faixas num leitor simples com controlo total sobre a saída de áudio de cada sessão.",
         Accent.SIGNAL,
     ),
     Slide(
-        "03 — descobrir",
+        "03 — DESCOBRIR",
         "Explora música do YouTube",
-        "Pesquisa e reproduz vídeos diretamente na app, lado a lado com as tuas faixas locais, sem trocar de aplicação.",
+        "Pesquise e reproduza vídeos diretamente na app, lado a lado com as suas faixas locais.",
         Accent.CHANNEL_B,
     ),
 )
@@ -53,87 +55,118 @@ private fun resolveAccent(accent: Accent): Color = when (accent) {
     Accent.CHANNEL_B -> AppColors.ChannelB
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun OnboardingScreen(onFinish: () -> Unit) {
-    var index by remember { mutableStateOf(0) }
-    val isLast = index == slides.lastIndex
-    val slide = slides[index]
+    val pagerState = rememberPagerState(pageCount = { slides.size })
+    val coroutineScope = rememberCoroutineScope()
+    val isLast = pagerState.currentPage == slides.lastIndex
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(AppColors.Bg)
             .padding(horizontal = 24.dp)
-            .padding(top = 56.dp, bottom = 32.dp),
+            .padding(top = 48.dp, bottom = 32.dp),
     ) {
-        TextButton(onClick = onFinish, modifier = Modifier.align(Alignment.End)) {
-            Text("Saltar", color = AppColors.MutedDim, fontSize = 13.sp)
+        TextButton(
+            onClick = onFinish,
+            modifier = Modifier.align(Alignment.End)
+        ) {
+            Text("Saltar", color = AppColors.MutedDim, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         }
 
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.weight(0.5f))
 
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            SplitWaveform()
-            Spacer(Modifier.height(28.dp))
-            Text(
-                text = slide.eyebrow,
-                color = resolveAccent(slide.accent),
-                fontSize = 11.sp,
-                letterSpacing = 1.sp,
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = slide.title,
-                color = AppColors.TextPrimary,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
-                lineHeight = 30.sp,
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = slide.body,
-                color = AppColors.Muted,
-                fontSize = 14.sp,
-                textAlign = TextAlign.Center,
-                lineHeight = 20.sp,
-            )
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.weight(2f)
+        ) { page ->
+            val slide = slides[page]
+            GlassCard(
+                cornerRadius = 28.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    SplitWaveform(compact = false)
+                    Spacer(Modifier.height(32.dp))
+                    Text(
+                        text = slide.eyebrow,
+                        color = resolveAccent(slide.accent),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.5.sp,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = slide.title,
+                        color = AppColors.TextPrimary,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 30.sp,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = slide.body,
+                        color = AppColors.Muted,
+                        fontSize = 14.sp,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 20.sp,
+                    )
+                }
+            }
         }
 
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.weight(0.5f))
 
         Row(
             horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth(),
         ) {
             slides.forEachIndexed { i, _ ->
+                val active = i == pagerState.currentPage
+                val width by animateDpAsState(if (active) 24.dp else 8.dp, label = "dot-width")
                 Box(
                     modifier = Modifier
-                        .padding(horizontal = 3.dp)
-                        .height(6.dp)
-                        .width(if (i == index) 22.dp else 6.dp)
+                        .padding(horizontal = 4.dp)
+                        .height(8.dp)
+                        .width(width)
                         .background(
-                            color = if (i == index) AppColors.Signal else AppColors.SurfaceRaised,
+                            color = if (active) AppColors.Signal else AppColors.SurfaceRaised,
                             shape = RoundedCornerShape(50),
                         ),
                 )
             }
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(28.dp))
 
         Button(
-            onClick = { if (isLast) onFinish() else index++ },
+            onClick = {
+                if (isLast) onFinish() else {
+                    coroutineScope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+                }
+            },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp),
-            shape = RoundedCornerShape(16.dp),
+                .height(54.dp),
+            shape = RoundedCornerShape(18.dp),
             colors = ButtonDefaults.buttonColors(containerColor = AppColors.Signal),
         ) {
             Text(
                 text = if (isLast) "Começar" else "Seguinte",
                 color = Color(0xFF161206),
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 fontSize = 15.sp,
             )
         }
