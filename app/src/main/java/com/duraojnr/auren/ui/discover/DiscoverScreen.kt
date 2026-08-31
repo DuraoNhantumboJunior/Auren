@@ -5,17 +5,31 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -30,123 +44,207 @@ fun DiscoverScreen(modifier: Modifier = Modifier, viewModel: DiscoverViewModel =
     val state by viewModel.uiState.collectAsState()
 
     Column(modifier = modifier.fillMaxSize().background(AppColors.Bg)) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(top = 44.dp, bottom = 12.dp)) {
-            Text(stringResource(R.string.channel_label), color = AppColors.MutedDim, fontSize = 10.sp, letterSpacing = 1.sp)
-            Text(stringResource(R.string.nav_discover), color = AppColors.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+        Column(
+            Modifier
+                .padding(horizontal = 20.dp)
+                .padding(top = 44.dp, bottom = 8.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.channel_label).uppercase(),
+                color = AppColors.MutedDim,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.5.sp
+            )
+            Text(
+                text = stringResource(R.string.nav_discover),
+                color = AppColors.TextPrimary,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
 
         if (state.missingApiKey) {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                Text(stringResource(R.string.discover_missing_api_key), color = AppColors.MutedDim, fontSize = 12.sp)
+            GlassCard(
+                cornerRadius = 14.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.discover_missing_api_key),
+                    color = AppColors.Muted,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(14.dp)
+                )
             }
             return
         }
 
+        // Leitor Ativo do YouTube com Painel Glassmorphism
         if (state.selectedVideoId != null) {
-            YouTubeVideoPlayer(
-                videoId = state.selectedVideoId!!,
-                onError = { viewModel.setPlaybackError() },
-                onEnded = { viewModel.onVideoEnded() },
-            )
-            if (state.playbackError) {
-                Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
-                    Text(stringResource(R.string.discover_video_unavailable), color = AppColors.MutedDim, fontSize = 12.sp)
-                }
-            }
-            state.currentVideo?.let { current ->
-                Text(
-                    current.title,
-                    color = AppColors.TextPrimary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
-                )
-            }
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            GlassCard(
+                cornerRadius = 20.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text(
-                        "⏮",
-                        color = if (state.currentIndex > 0) AppColors.TextPrimary else AppColors.MutedDim,
-                        fontSize = 18.sp,
-                        modifier = Modifier.clickable(enabled = state.currentIndex > 0) { viewModel.previous() },
+                Column(Modifier.padding(12.dp)) {
+                    YouTubeVideoPlayer(
+                        videoId = state.selectedVideoId!!,
+                        onError = { viewModel.setPlaybackError() },
+                        onEnded = { viewModel.onVideoEnded() },
                     )
-                    Text(
-                        "⏭",
-                        color = if (state.currentIndex < state.queue.lastIndex) AppColors.TextPrimary else AppColors.MutedDim,
-                        fontSize = 18.sp,
-                        modifier = Modifier.clickable(enabled = state.currentIndex < state.queue.lastIndex) { viewModel.next() },
-                    )
-                }
-                GlassCard(cornerRadius = 10.dp) {
-                    Text(
-                        stringResource(R.string.discover_close_video),
-                        color = AppColors.Signal,
-                        fontSize = 12.sp,
-                        modifier = Modifier.clickable { viewModel.closeVideo() }.padding(horizontal = 12.dp, vertical = 6.dp),
-                    )
+
+                    if (state.playbackError) {
+                        Text(
+                            text = stringResource(R.string.discover_video_unavailable),
+                            color = AppColors.Signal,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
+                    }
+
+                    state.currentVideo?.let { current ->
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = current.title,
+                            color = AppColors.TextPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Icon(
+                                imageVector = Icons.Rounded.SkipPrevious,
+                                contentDescription = "Previous",
+                                tint = if (state.currentIndex > 0) AppColors.TextPrimary else AppColors.MutedDim,
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .clickable(enabled = state.currentIndex > 0) { viewModel.previous() }
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.SkipNext,
+                                contentDescription = "Next",
+                                tint = if (state.currentIndex < state.queue.lastIndex) AppColors.TextPrimary else AppColors.MutedDim,
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .clickable(enabled = state.currentIndex < state.queue.lastIndex) { viewModel.next() }
+                            )
+                        }
+
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Close",
+                            tint = AppColors.Signal,
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .clickable { viewModel.closeVideo() }
+                        )
+                    }
                 }
             }
         }
 
+        // Barra de Pesquisa Glassmorphism Estilo iOS
         GlassCard(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-            cornerRadius = 14.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            cornerRadius = 16.dp,
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("⌕", color = AppColors.MutedDim, fontSize = 14.sp)
-                Spacer(Modifier.width(8.dp))
-                androidx.compose.foundation.text.BasicTextField(
+                Icon(
+                    imageVector = Icons.Rounded.Search,
+                    contentDescription = "Search",
+                    tint = AppColors.MutedDim,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(10.dp))
+                BasicTextField(
                     value = state.query,
                     onValueChange = viewModel::setQuery,
                     singleLine = true,
-                    textStyle = androidx.compose.ui.text.TextStyle(color = AppColors.TextPrimary, fontSize = 13.sp),
+                    textStyle = TextStyle(color = AppColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium),
                     modifier = Modifier.weight(1f),
-                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { viewModel.search() }),
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { viewModel.search() }),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     decorationBox = { inner ->
-                        if (state.query.isEmpty()) Text(stringResource(R.string.search_placeholder), color = AppColors.MutedDim, fontSize = 13.sp)
+                        if (state.query.isEmpty()) {
+                            Text(stringResource(R.string.search_placeholder), color = AppColors.MutedDim, fontSize = 14.sp)
+                        }
                         inner()
                     },
                 )
-                Text(
-                    "⏎",
-                    color = AppColors.Signal,
-                    fontSize = 14.sp,
-                    modifier = Modifier.clickable { viewModel.search() },
-                )
+                if (state.query.isNotEmpty()) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Clear",
+                        tint = AppColors.MutedDim,
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clickable { viewModel.setQuery("") }
+                    )
+                }
             }
         }
 
         if (state.isLoading) {
-            Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = AppColors.Signal)
+            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = AppColors.Signal, strokeWidth = 3.dp)
             }
         }
 
         if (state.results.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Box(
-                    modifier = Modifier.background(AppColors.Signal, RoundedCornerShape(10.dp))
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(AppColors.Signal)
                         .clickable { viewModel.playCollection(state.results, 0) }
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                 ) {
-                    Text(stringResource(R.string.play_all), color = Color(0xFF161206), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.PlayArrow,
+                            contentDescription = "Play All",
+                            tint = Color(0xFF161206),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = stringResource(R.string.play_all),
+                            color = Color(0xFF161206),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
         }
 
         LazyColumn(
             modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             itemsIndexed(state.results) { index, result ->
                 VideoResultRow(result, onClick = { viewModel.playCollection(state.results, index) })
@@ -157,18 +255,36 @@ fun DiscoverScreen(modifier: Modifier = Modifier, viewModel: DiscoverViewModel =
 
 @Composable
 private fun VideoResultRow(result: YouTubeVideoResult, onClick: () -> Unit) {
-    Column(Modifier.clickable(onClick = onClick)) {
-        AsyncImage(
-            model = result.thumbnailUrl,
-            contentDescription = null,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(16f / 9f)
-                .background(AppColors.SurfaceRaised, RoundedCornerShape(12.dp)),
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(result.title, color = AppColors.TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, maxLines = 2)
-        Spacer(Modifier.height(2.dp))
-        Text(result.channelTitle, color = AppColors.MutedDim, fontSize = 11.5.sp)
+    GlassCard(
+        cornerRadius = 16.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+    ) {
+        Column(Modifier.padding(10.dp)) {
+            AsyncImage(
+                model = result.thumbnailUrl,
+                contentDescription = null,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(AppColors.SurfaceRaised),
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = result.title,
+                color = AppColors.TextPrimary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = result.channelTitle,
+                color = AppColors.MutedDim,
+                fontSize = 12.sp
+            )
+        }
     }
 }
