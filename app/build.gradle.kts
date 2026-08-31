@@ -91,6 +91,9 @@ dependencies {
 // Adiciona a biblioteca de ícones extendidos do Material
     implementation("androidx.compose.material:material-icons-extended")
 
+    implementation("androidx.media3:media3-session:1.2.1")
+    implementation("androidx.media3:media3-common:1.2.1")
+
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

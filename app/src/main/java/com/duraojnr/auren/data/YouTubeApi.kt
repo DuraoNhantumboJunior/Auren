@@ -1,5 +1,6 @@
 package com.duraojnr.auren.data
 
+import android.os.Build
 import android.text.Html
 import android.util.Log
 import retrofit2.Retrofit
@@ -9,19 +10,31 @@ import retrofit2.http.Query
 
 // --- Modelos de Resposta Bruta ---
 
-data class YouTubeSearchResponse(val items: List<YouTubeSearchItem> = emptyList())
-data class YouTubeSearchItem(val id: YouTubeVideoId?, val snippet: YouTubeSnippet?)
+data class YouTubeSearchResponse(
+    val items: List<YouTubeSearchItem> = emptyList(),
+    val nextPageToken: String? = null
+)
+
+data class YouTubeSearchItem(
+    val id: YouTubeVideoId?,
+    val snippet: YouTubeSnippet?
+)
+
 data class YouTubeVideoId(val videoId: String?)
+
 data class YouTubeSnippet(
     val title: String,
     val channelTitle: String,
     val thumbnails: YouTubeThumbnails?,
 )
+
 data class YouTubeThumbnails(
     val high: YouTubeThumbnail?,
     val medium: YouTubeThumbnail?,
     val default: YouTubeThumbnail?,
+    val maxres: YouTubeThumbnail? = null,
 )
+
 data class YouTubeThumbnail(val url: String)
 
 // --- Modelo de Domínio / UI ---
@@ -42,8 +55,9 @@ interface YouTubeApi {
         @Query("key") apiKey: String,
         @Query("part") part: String = "snippet",
         @Query("type") type: String = "video",
-        @Query("maxResults") maxResults: Int = 15,
-        @Query("videoCategoryId") videoCategoryId: String = "10", // Música
+        @Query("maxResults") maxResults: Int = 20,
+        @Query("videoCategoryId") videoCategoryId: String = "10", // Categoria Música
+        @Query("pageToken") pageToken: String? = null,
     ): YouTubeSearchResponse
 }
 
@@ -60,23 +74,35 @@ object YouTubeRepository {
             .create(YouTubeApi::class.java)
     }
 
-    suspend fun search(query: String, apiKey: String): List<YouTubeVideoResult> {
-        if (apiKey.isBlank() || query.isBlank()) return emptyList()
+    suspend fun search(
+        query: String,
+        apiKey: String,
+        pageToken: String? = null
+    ): Pair<List<YouTubeVideoResult>, String?> {
+        val sanitizedQuery = query.trim()
+        if (apiKey.isBlank() || sanitizedQuery.isBlank()) {
+            return Pair(emptyList(), null)
+        }
 
         return try {
-            val response = api.search(query = query, apiKey = apiKey)
-            response.items.mapNotNull { item ->
+            val response = api.search(
+                query = sanitizedQuery,
+                apiKey = apiKey,
+                pageToken = pageToken
+            )
+
+            val results = response.items.mapNotNull { item ->
                 val videoId = item.id?.videoId ?: return@mapNotNull null
                 val snippet = item.snippet ?: return@mapNotNull null
 
-                // Trata entidades HTML no título (ex: &amp; -> &)
-                val decodedTitle = Html.fromHtml(snippet.title, Html.FROM_HTML_MODE_LEGACY).toString()
+                // Decodifica HTML (&amp;, &#39;, etc.) de forma segura para todas as versões do Android
+                val decodedTitle = decodeHtmlEntities(snippet.title)
 
-                // Fallback de thumbnail: Medium -> High -> Default -> ""
-                val imageUrl = snippet.thumbnails?.medium?.url
-                    ?: snippet.thumbnails?.high?.url
+                // Prioriza thumbnails de alta resolução para o feed estilo YouTube
+                val imageUrl = snippet.thumbnails?.high?.url
+                    ?: snippet.thumbnails?.medium?.url
                     ?: snippet.thumbnails?.default?.url
-                    ?: ""
+                    ?: "https://img.youtube.com/vi/$videoId/hqdefault.jpg"
 
                 YouTubeVideoResult(
                     videoId = videoId,
@@ -85,9 +111,27 @@ object YouTubeRepository {
                     thumbnailUrl = imageUrl,
                 )
             }
+
+            Pair(results, response.nextPageToken)
         } catch (e: Exception) {
             Log.e(TAG, "Erro ao buscar vídeos no YouTube: ${e.message}", e)
-            emptyList()
+            Pair(emptyList(), null)
+        }
+    }
+
+    /**
+     * Retorna a URL de stream de áudio direta para o ExoPlayer tocar em segundo plano.
+     */
+    fun getAudioStreamUrl(videoId: String): String {
+        return "https://pipedapi.kavin.rocks/streams/$videoId"
+    }
+
+    private fun decodeHtmlEntities(text: String): String {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            Html.fromHtml(text, Html.FROM_HTML_MODE_LEGACY).toString()
+        } else {
+            @Suppress("DEPRECATION")
+            Html.fromHtml(text).toString()
         }
     }
 }
