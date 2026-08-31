@@ -1,12 +1,12 @@
 package com.duraojnr.auren.ui.splash
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,17 +19,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.duraojnr.auren.ui.theme.AppColors
 import kotlinx.coroutines.delay
 import kotlin.math.sin
-
-/**
- * Animated loading screen: a small equalizer of pulsing bars plus the
- * wordmark fading in. Auto-advances to onboarding after [durationMillis].
- */
 
 @Composable
 fun SplashScreen(durationMillis: Long = 1800L, onFinish: () -> Unit) {
@@ -49,13 +43,13 @@ fun SplashScreen(durationMillis: Long = 1800L, onFinish: () -> Unit) {
         verticalArrangement = Arrangement.Center,
     ) {
         EqualizerLoader()
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(24.dp))
         Text(
             text = "auren",
             color = AppColors.TextPrimary.copy(alpha = wordmarkAlpha.value),
-            fontSize = 26.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 2.sp,
+            fontSize = 28.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 3.sp,
         )
         Spacer(Modifier.height(6.dp))
         Text(
@@ -63,6 +57,7 @@ fun SplashScreen(durationMillis: Long = 1800L, onFinish: () -> Unit) {
             color = AppColors.MutedDim.copy(alpha = wordmarkAlpha.value),
             fontSize = 12.sp,
             textAlign = TextAlign.Center,
+            letterSpacing = 0.5.sp
         )
     }
 }
@@ -79,6 +74,7 @@ private fun EqualizerLoader() {
         targetValue = (2 * Math.PI).toFloat(),
         animationSpec = infiniteRepeatable(
             animation = tween(1100, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
         ),
         label = "eq-phase",
     )
@@ -89,7 +85,7 @@ private fun EqualizerLoader() {
         modifier = Modifier.height(48.dp),
     ) {
         bars.forEachIndexed { i, color ->
-            val h = (10 + 18 * (0.5f + 0.5f * sin(phase + i * 1.1f))).dp
+            val h = (12 + 20 * (0.5f + 0.5f * sin(phase + i * 1.1f))).dp
             Box(
                 modifier = Modifier
                     .width(6.dp)
