@@ -16,6 +16,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 enum class CategoryFilter { ALL, ARTISTS, ALBUMS, PLAYLISTS }
@@ -50,6 +51,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
 
     private var sleepTimerJob: Job? = null
+    private var progressTrackerJob: Job? = null
 
     fun loadLibrary() {
         connection.connect(
@@ -59,9 +61,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     connected = true,
                     availableOutputs = outputs,
                     selectedOutput = outputs.firstOrNull(),
-                    // Se o serviço já tinha uma fila a tocar (app recriada em segundo
-                    // plano), isto restaura o mini-player/"A tocar" sem depender de
-                    // uma futura mudança de faixa que pode nunca chegar.
                     queue = restored.queue.ifEmpty { _uiState.value.queue },
                     currentTrack = restored.queue.getOrNull(restored.currentIndex) ?: _uiState.value.currentTrack,
                     isPlaying = restored.isPlaying,
@@ -89,25 +88,29 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
 
-        // posição/duração para a barra de progresso do ecrã "A tocar"
-        viewModelScope.launch {
-            while (true) {
+        // Atualização de posição e duração vinculada ao ciclo de vida do ViewModel
+        progressTrackerJob?.cancel()
+        progressTrackerJob = viewModelScope.launch {
+            while (isActive) {
                 delay(500)
-                _uiState.value = _uiState.value.copy(
-                    positionMs = connection.currentPositionMs,
-                    durationMs = connection.durationMs,
-                )
+                if (_uiState.value.isPlaying) {
+                    _uiState.value = _uiState.value.copy(
+                        positionMs = connection.currentPositionMs,
+                        durationMs = connection.durationMs,
+                    )
+                }
             }
         }
     }
 
     // --- reprodução ---
 
-    /** Toca [tracks] como fila, a partir de [startIndex] — usado por "tocar tudo" e ao tocar numa faixa dentro de uma lista. */
+    /** Toca [tracks] como fila, a partir de [startIndex]. */
     fun playCollection(tracks: List<LocalTrack>, startIndex: Int = 0) {
         if (tracks.isEmpty()) return
-        connection.playQueue(tracks, startIndex)
-        _uiState.value = _uiState.value.copy(queue = tracks, currentTrack = tracks[startIndex])
+        val validIndex = startIndex.coerceIn(0, tracks.lastIndex)
+        connection.playQueue(tracks, validIndex)
+        _uiState.value = _uiState.value.copy(queue = tracks, currentTrack = tracks[validIndex])
     }
 
     fun selectTrackInCollection(collection: List<LocalTrack>, track: LocalTrack) {
@@ -192,7 +195,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.value = _uiState.value.copy(sleepTimerMinutesRemaining = minutes)
         sleepTimerJob = viewModelScope.launch {
             var remaining = minutes
-            while (remaining > 0) {
+            while (remaining > 0 && isActive) {
                 delay(60_000)
                 remaining--
                 _uiState.value = _uiState.value.copy(sleepTimerMinutesRemaining = remaining)
@@ -209,7 +212,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     override fun onCleared() {
+        super.onCleared()
         sleepTimerJob?.cancel()
+        progressTrackerJob?.cancel()
         connection.release()
     }
 }
