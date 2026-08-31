@@ -12,10 +12,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -26,126 +24,82 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.duraojnr.auren.R
 import com.duraojnr.auren.data.YouTubeVideoResult
-import com.duraojnr.auren.ui.components.GlassCard
 import com.duraojnr.auren.ui.theme.AppColors
 
 @Composable
-fun DiscoverScreen(modifier: Modifier = Modifier, viewModel: DiscoverViewModel = viewModel()) {
+fun DiscoverScreen(
+    modifier: Modifier = Modifier,
+    viewModel: DiscoverViewModel = viewModel()
+) {
     val state by viewModel.uiState.collectAsState()
 
-    Column(modifier = modifier.fillMaxSize().background(AppColors.Bg)) {
-        Column(
-            Modifier
-                .padding(horizontal = 20.dp)
-                .padding(top = 44.dp, bottom = 8.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.channel_label).uppercase(),
-                color = AppColors.MutedDim,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.5.sp
-            )
-            Text(
-                text = stringResource(R.string.nav_discover),
-                color = AppColors.TextPrimary,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-
-        if (state.missingApiKey) {
-            GlassCard(
-                cornerRadius = 14.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.discover_missing_api_key),
-                    color = AppColors.Muted,
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(14.dp)
-                )
-            }
-            return
-        }
-
-        // Leitor Ativo do YouTube com Painel Glassmorphism
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(AppColors.Bg)
+    ) {
+        // --- 1. LEITOR FIXO ESTILO YOUTUBE (Quando um vídeo está a tocar) ---
         if (state.selectedVideoId != null) {
-            GlassCard(
-                cornerRadius = 20.dp,
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .background(Color.Black)
             ) {
-                Column(Modifier.padding(12.dp)) {
-                    YouTubeVideoPlayer(
-                        videoId = state.selectedVideoId!!,
-                        onError = { viewModel.setPlaybackError() },
-                        onEnded = { viewModel.onVideoEnded() },
+                YouTubeVideoPlayer(
+                    videoId = state.selectedVideoId!!,
+                    onError = { viewModel.setPlaybackError() },
+                    onEnded = { viewModel.onVideoEnded() },
+                )
+
+                if (state.playbackError) {
+                    Text(
+                        text = stringResource(R.string.discover_video_unavailable),
+                        color = AppColors.Signal,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(8.dp)
                     )
+                }
 
-                    if (state.playbackError) {
-                        Text(
-                            text = stringResource(R.string.discover_video_unavailable),
-                            color = AppColors.Signal,
-                            fontSize = 12.sp,
-                            modifier = Modifier.padding(top = 6.dp)
-                        )
-                    }
-
-                    state.currentVideo?.let { current ->
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = current.title,
-                            color = AppColors.TextPrimary,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1
-                        )
-                    }
-
+                state.currentVideo?.let { current ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 8.dp),
+                            .padding(12.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalAlignment = Alignment.Top
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Icon(
-                                imageVector = Icons.Rounded.SkipPrevious,
-                                contentDescription = "Previous",
-                                tint = if (state.currentIndex > 0) AppColors.TextPrimary else AppColors.MutedDim,
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .clickable(enabled = state.currentIndex > 0) { viewModel.previous() }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = current.title,
+                                color = AppColors.TextPrimary,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
-                            Icon(
-                                imageVector = Icons.Rounded.SkipNext,
-                                contentDescription = "Next",
-                                tint = if (state.currentIndex < state.queue.lastIndex) AppColors.TextPrimary else AppColors.MutedDim,
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .clickable(enabled = state.currentIndex < state.queue.lastIndex) { viewModel.next() }
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = current.channelTitle,
+                                color = AppColors.MutedDim,
+                                fontSize = 12.sp
                             )
                         }
-
                         Icon(
                             imageVector = Icons.Rounded.Close,
-                            contentDescription = "Close",
-                            tint = AppColors.Signal,
+                            contentDescription = "Fechar leitor",
+                            tint = AppColors.Muted,
                             modifier = Modifier
                                 .size(24.dp)
                                 .clip(CircleShape)
@@ -156,20 +110,26 @@ fun DiscoverScreen(modifier: Modifier = Modifier, viewModel: DiscoverViewModel =
             }
         }
 
-        // Barra de Pesquisa Glassmorphism Estilo iOS
-        GlassCard(
+        // --- 2. CABEÇALHO E BARRA DE PESQUISA ESTILO YOUTUBE ---
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            cornerRadius = 16.dp,
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            // Caixa de Pesquisa do YouTube (fundo discreto, sem bordas redondas excessivas)
             Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(AppColors.SurfaceRaised)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Search,
-                    contentDescription = "Search",
+                    contentDescription = "Pesquisar",
                     tint = AppColors.MutedDim,
                     modifier = Modifier.size(20.dp)
                 )
@@ -178,21 +138,29 @@ fun DiscoverScreen(modifier: Modifier = Modifier, viewModel: DiscoverViewModel =
                     value = state.query,
                     onValueChange = viewModel::setQuery,
                     singleLine = true,
-                    textStyle = TextStyle(color = AppColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                    textStyle = TextStyle(
+                        color = AppColors.TextPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Normal
+                    ),
                     modifier = Modifier.weight(1f),
                     keyboardActions = KeyboardActions(onSearch = { viewModel.search() }),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     decorationBox = { inner ->
                         if (state.query.isEmpty()) {
-                            Text(stringResource(R.string.search_placeholder), color = AppColors.MutedDim, fontSize = 14.sp)
+                            Text(
+                                text = stringResource(R.string.search_placeholder),
+                                color = AppColors.MutedDim,
+                                fontSize = 14.sp
+                            )
                         }
                         inner()
-                    },
+                    }
                 )
                 if (state.query.isNotEmpty()) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
-                        contentDescription = "Clear",
+                        contentDescription = "Limpar",
                         tint = AppColors.MutedDim,
                         modifier = Modifier
                             .size(18.dp)
@@ -202,88 +170,127 @@ fun DiscoverScreen(modifier: Modifier = Modifier, viewModel: DiscoverViewModel =
             }
         }
 
+        if (state.missingApiKey) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.discover_missing_api_key),
+                    color = AppColors.Muted,
+                    fontSize = 13.sp
+                )
+            }
+            return
+        }
+
         if (state.isLoading) {
-            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(32.dp),
+                contentAlignment = Alignment.Center
+            ) {
                 CircularProgressIndicator(color = AppColors.Signal, strokeWidth = 3.dp)
             }
         }
 
-        if (state.results.isNotEmpty()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(AppColors.Signal)
-                        .clickable { viewModel.playCollection(state.results, 0) }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.PlayArrow,
-                            contentDescription = "Play All",
-                            tint = Color(0xFF161206),
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = stringResource(R.string.play_all),
-                            color = Color(0xFF161206),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-        }
-
+        // --- 3. LISTA DE RESULTADOS (FEEDS NO ESTILO YOUTUBE MOBILE) ---
         LazyColumn(
             modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             itemsIndexed(state.results) { index, result ->
-                VideoResultRow(result, onClick = { viewModel.playCollection(state.results, index) })
+                YouTubeVideoRow(
+                    result = result,
+                    onClick = { viewModel.playCollection(state.results, index) }
+                )
             }
         }
     }
 }
 
+/**
+ * Componente visual idêntico ao feed/resultados de pesquisa do aplicativo nativo do YouTube:
+ * Thumbnail com Proporção 16:9, Avatar do Canal, Título em até 2 linhas e Informações do Canal.
+ */
 @Composable
-private fun VideoResultRow(result: YouTubeVideoResult, onClick: () -> Unit) {
-    GlassCard(
-        cornerRadius = 16.dp,
+private fun YouTubeVideoRow(
+    result: YouTubeVideoResult,
+    onClick: () -> Unit
+) {
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
     ) {
-        Column(Modifier.padding(10.dp)) {
-            AsyncImage(
-                model = result.thumbnailUrl,
-                contentDescription = null,
+        // Thumbnail em destaque (16:9)
+        AsyncImage(
+            model = result.thumbnailUrl,
+            contentDescription = result.title,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .background(AppColors.SurfaceRaised)
+        )
+
+        // Detalhes do vídeo estilo YouTube (Avatar + Título + Canal + Menu de Opções)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            // Foto/Avatar do Canal (Iniciais ou ícone preenchido)
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(12.dp))
+                    .size(36.dp)
+                    .clip(CircleShape)
                     .background(AppColors.SurfaceRaised),
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = result.title,
-                color = AppColors.TextPrimary,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = result.channelTitle,
-                color = AppColors.MutedDim,
-                fontSize = 12.sp
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = result.channelTitle.take(1).uppercase(),
+                    color = AppColors.TextPrimary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Spacer(Modifier.width(12.dp))
+
+            // Título e Nome do Canal
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = result.title,
+                    color = AppColors.TextPrimary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    lineHeight = 18.sp
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "${result.channelTitle} • YouTube",
+                    color = AppColors.MutedDim,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            // Ícone de opções (três pontos) típico do YouTube
+            Icon(
+                imageVector = Icons.Rounded.MoreVert,
+                contentDescription = "Opções",
+                tint = AppColors.MutedDim,
+                modifier = Modifier
+                    .padding(start = 4.dp)
+                    .size(20.dp)
             )
         }
     }

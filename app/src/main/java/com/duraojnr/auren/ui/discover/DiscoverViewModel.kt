@@ -38,7 +38,7 @@ class DiscoverViewModel : ViewModel() {
 
         _uiState.value = _uiState.value.copy(isLoading = true)
         viewModelScope.launch {
-            val results = YouTubeRepository.search(query, BuildConfig.YOUTUBE_API_KEY)
+            val (results, _) = YouTubeRepository.search(query, BuildConfig.YOUTUBE_API_KEY)
             _uiState.value = _uiState.value.copy(results = results, isLoading = false)
         }
     }
