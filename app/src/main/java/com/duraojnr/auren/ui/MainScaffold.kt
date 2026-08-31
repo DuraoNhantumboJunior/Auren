@@ -6,15 +6,27 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -31,10 +43,17 @@ import com.duraojnr.auren.ui.theme.AppColors
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 
-private enum class Tab { PLAYER, DISCOVER, SETTINGS }
+private enum class Tab(val labelRes: Int, val icon: ImageVector) {
+    PLAYER(R.string.nav_player, Icons.Rounded.LibraryMusic),
+    DISCOVER(R.string.nav_discover, Icons.Rounded.Explore),
+    SETTINGS(R.string.nav_settings, Icons.Rounded.Settings)
+}
 
 @Composable
-fun MainScaffold(startWithNowPlaying: Boolean = false, onNowPlayingConsumed: () -> Unit = {}) {
+fun MainScaffold(
+    startWithNowPlaying: Boolean = false,
+    onNowPlayingConsumed: () -> Unit = {}
+) {
     var tab by remember { mutableStateOf(Tab.PLAYER) }
     var showNowPlaying by remember { mutableStateOf(false) }
 
@@ -52,19 +71,27 @@ fun MainScaffold(startWithNowPlaying: Boolean = false, onNowPlayingConsumed: () 
     }
 
     Box(Modifier.fillMaxSize()) {
-        // Fundo com um gradiente radial muito subtil — quase impercetível,
-        // tal como o Apple Music, em vez de um preto/cinza totalmente chapado.
+        // Fundo estilo Apple Music: Gradiente sutil em camadas
         Box(
-            Modifier.fillMaxSize().background(
-                Brush.radialGradient(
-                    colors = listOf(AppColors.SurfaceRaised.copy(alpha = 0.35f), AppColors.Bg),
-                    radius = 900f,
-                ),
-            ),
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            AppColors.SurfaceRaised.copy(alpha = 0.25f),
+                            AppColors.Bg
+                        ),
+                        radius = 1200f,
+                    )
+                )
         )
 
         Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).hazeSource(hazeState)) {
+            Box(
+                Modifier
+                    .weight(1f)
+                    .hazeSource(hazeState)
+            ) {
                 when (tab) {
                     Tab.PLAYER -> PlayerScreen(viewModel = viewModel)
                     Tab.DISCOVER -> DiscoverScreen()
@@ -75,6 +102,7 @@ fun MainScaffold(startWithNowPlaying: Boolean = false, onNowPlayingConsumed: () 
                     )
                 }
             }
+
             if (state.currentTrack != null) {
                 MiniPlayer(
                     hazeState = hazeState,
@@ -84,7 +112,12 @@ fun MainScaffold(startWithNowPlaying: Boolean = false, onNowPlayingConsumed: () 
                     onTogglePlay = viewModel::togglePlayPause,
                 )
             }
-            BottomNavBar(hazeState = hazeState, current = tab, onSelect = { tab = it })
+
+            BottomNavBar(
+                hazeState = hazeState,
+                current = tab,
+                onSelect = { tab = it }
+            )
         }
 
         if (showNowPlaying) {
@@ -108,80 +141,142 @@ fun MainScaffold(startWithNowPlaying: Boolean = false, onNowPlayingConsumed: () 
     }
 }
 
-/** Ligeiro "encolher" ao tocar — mais próximo do toque do iOS do que o ripple do Material. */
 @Composable
-private fun pressScaleModifier(interactionSource: androidx.compose.foundation.interaction.InteractionSource): Modifier {
+private fun pressScaleModifier(interactionSource: MutableInteractionSource): Modifier {
     val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.94f else 1f, label = "press-scale")
-    return Modifier.graphicsLayer { scaleX = scale; scaleY = scale }
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.95f else 1f,
+        label = "press-scale"
+    )
+    return Modifier.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
 }
 
 @Composable
-private fun MiniPlayer(hazeState: HazeState, track: LocalTrack?, isPlaying: Boolean, onClick: () -> Unit, onTogglePlay: () -> Unit) {
+private fun MiniPlayer(
+    hazeState: HazeState,
+    track: LocalTrack?,
+    isPlaying: Boolean,
+    onClick: () -> Unit,
+    onTogglePlay: () -> Unit
+) {
     if (track == null) return
     val interactionSource = remember { MutableInteractionSource() }
+
     HazeGlassBar(
         hazeState = hazeState,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .padding(bottom = 6.dp)
+            .padding(horizontal = 12.dp)
+            .padding(bottom = 8.dp)
             .then(pressScaleModifier(interactionSource))
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
-        cornerRadius = 16.dp,
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            ),
+        cornerRadius = 18.dp,
     ) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            AlbumArt(uri = track.contentUri, sizeDp = 40)
-            Spacer(Modifier.width(10.dp))
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AlbumArt(uri = track.contentUri, sizeDp = 44)
+
+            Spacer(Modifier.width(12.dp))
+
             Column(Modifier.weight(1f)) {
-                Text(track.title, color = AppColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                Text(track.artist, color = AppColors.MutedDim, fontSize = 11.sp)
+                Text(
+                    text = track.title,
+                    color = AppColors.TextPrimary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = track.artist,
+                    color = AppColors.MutedDim,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
-            Text(
-                text = if (isPlaying) "⏸" else "▶",
-                color = AppColors.Signal,
-                fontSize = 18.sp,
-                modifier = Modifier.clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) { onTogglePlay() },
-            )
+
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(AppColors.SurfaceRaised.copy(alpha = 0.6f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onTogglePlay
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    contentDescription = if (isPlaying) "Pause" else "Play",
+                    tint = AppColors.Signal,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun BottomNavBar(hazeState: HazeState, current: Tab, onSelect: (Tab) -> Unit) {
-    val items = listOf(
-        Tab.PLAYER to stringResource(R.string.nav_player),
-        Tab.DISCOVER to stringResource(R.string.nav_discover),
-        Tab.SETTINGS to stringResource(R.string.nav_settings),
-    )
+private fun BottomNavBar(
+    hazeState: HazeState,
+    current: Tab,
+    onSelect: (Tab) -> Unit
+) {
     HazeGlassBar(
         hazeState = hazeState,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 14.dp),
-        cornerRadius = 20.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp)
+            .padding(bottom = 12.dp),
+        cornerRadius = 24.dp,
     ) {
-        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp)) {
-            items.forEach { (t, label) ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceAround,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Tab.values().forEach { t ->
                 val active = t == current
                 val interactionSource = remember { MutableInteractionSource() }
+
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .then(pressScaleModifier(interactionSource))
-                        .clickable(interactionSource = interactionSource, indication = null) { onSelect(t) },
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = null
+                        ) { onSelect(t) },
                     horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
-                    Box(
-                        modifier = Modifier.height(3.dp).width(if (active) 26.dp else 6.dp)
-                            .background(
-                                color = if (!active) AppColors.SurfaceRaised else if (t == Tab.PLAYER) AppColors.Signal else AppColors.ChannelB,
-                                shape = RoundedCornerShape(50),
-                            ),
+                    Icon(
+                        imageVector = t.icon,
+                        contentDescription = stringResource(t.labelRes),
+                        tint = if (active) AppColors.Signal else AppColors.MutedDim,
+                        modifier = Modifier.size(22.dp)
                     )
-                    Spacer(Modifier.height(6.dp))
-                    Text(label, color = if (active) AppColors.TextPrimary else AppColors.MutedDim, fontSize = 12.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(t.labelRes),
+                        color = if (active) AppColors.TextPrimary else AppColors.MutedDim,
+                        fontSize = 11.sp,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium
+                    )
                 }
             }
         }
