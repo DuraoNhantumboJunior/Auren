@@ -83,6 +83,8 @@ dependencies {
     // conteúdo de fundo, Modifier.hazeEffect(state) { ... } no painel de vidro.
     implementation("dev.chrisbanes.haze:haze:1.7.2")
 
+// Adiciona a biblioteca de ícones extendidos do Material
+    implementation("androidx.compose.material:material-icons-extended")
 
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
