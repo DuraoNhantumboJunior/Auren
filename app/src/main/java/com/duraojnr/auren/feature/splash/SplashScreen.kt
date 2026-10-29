@@ -1,4 +1,4 @@
-package com.duraojnr.auren.ui.splash
+package com.duraojnr.auren.feature.splash
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -26,7 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.duraojnr.auren.R
-import com.duraojnr.auren.ui.components.rememberReduceMotion
+import com.duraojnr.auren.ui.designsystem.rememberReduceMotion
 import com.duraojnr.auren.ui.theme.AppColors
 import kotlinx.coroutines.delay
 import kotlin.math.sin

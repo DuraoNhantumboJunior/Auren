@@ -22,7 +22,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.duraojnr.auren.R
-import com.duraojnr.auren.ui.components.PrimaryButton
+import com.duraojnr.auren.ui.designsystem.PrimaryButton
 import com.duraojnr.auren.ui.theme.AppColors
 
 /** The only permission the app can't work without: reading local audio. */

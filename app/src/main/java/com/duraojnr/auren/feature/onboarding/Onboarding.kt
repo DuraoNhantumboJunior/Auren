@@ -1,4 +1,4 @@
-package com.duraojnr.auren.ui.onboarding
+package com.duraojnr.auren.feature.onboarding
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateDpAsState
@@ -22,10 +22,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.duraojnr.auren.R
-import com.duraojnr.auren.ui.components.PrimaryButton
-import com.duraojnr.auren.ui.components.ContentCard
-import com.duraojnr.auren.ui.components.SplitWaveform
-import com.duraojnr.auren.ui.components.rememberReduceMotion
+import com.duraojnr.auren.ui.designsystem.PrimaryButton
+import com.duraojnr.auren.ui.designsystem.ContentCard
+import com.duraojnr.auren.ui.designsystem.SplitWaveform
+import com.duraojnr.auren.ui.designsystem.rememberReduceMotion
 import com.duraojnr.auren.ui.theme.AppColors
 import kotlinx.coroutines.launch
 
