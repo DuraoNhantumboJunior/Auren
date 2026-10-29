@@ -1,4 +1,4 @@
-package com.duraojnr.auren.ui.discover
+package com.duraojnr.auren.feature.discover
 
 import androidx.compose.runtime.mutableStateOf
 

@@ -1,4 +1,4 @@
-package com.duraojnr.auren.ui.discover
+package com.duraojnr.auren.feature.discover
 
 import android.util.Log
 import androidx.lifecycle.ViewModel
@@ -14,6 +14,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.Locale
 
+/** YouTube results for the Search tab — kept apart from the Discover feed. */
+data class YouTubeSearchState(
+    val query: String = "",
+    val results: List<YouTubeVideoResult> = emptyList(),
+    val isLoading: Boolean = false,
+    val error: Boolean = false,
+)
+
 /** What the feed is showing: trending music, a genre chip, or a typed search. */
 sealed interface FeedSource {
     data object Trending : FeedSource
@@ -21,7 +29,6 @@ sealed interface FeedSource {
 }
 
 data class DiscoverUiState(
-    val query: String = "",
     val source: FeedSource = FeedSource.Trending,
     val results: List<YouTubeVideoResult> = emptyList(),
     val nextPageToken: String? = null,
@@ -53,19 +60,8 @@ class DiscoverViewModel : ViewModel() {
         load(FeedSource.Trending)
     }
 
-    fun setQuery(query: String) {
-        _uiState.value = _uiState.value.copy(query = query)
-    }
-
-    fun search() {
-        val query = _uiState.value.query.trim()
-        if (query.isBlank()) return
-        load(FeedSource.Search(query, fromChip = false))
-    }
-
     /** Chip tapped: null = trending, otherwise a genre used as a search term. */
     fun selectChip(genre: String?) {
-        _uiState.value = _uiState.value.copy(query = "")
         load(if (genre == null) FeedSource.Trending else FeedSource.Search(genre, fromChip = true))
     }
 
@@ -121,6 +117,30 @@ class DiscoverViewModel : ViewModel() {
     } catch (e: Exception) {
         Log.e(TAG, "Erro ao carregar vídeos: ${e.message}", e)
         null
+    }
+
+    // --- Pesquisa no YouTube (aba Pesquisa) — estado separado do feed do Descobrir ---
+
+    private val _search = MutableStateFlow(YouTubeSearchState())
+    val search: StateFlow<YouTubeSearchState> = _search.asStateFlow()
+    private var searchJob: Job? = null
+
+    fun searchYouTube(query: String) {
+        val q = query.trim()
+        if (q.isBlank() || _uiState.value.missingApiKey || q == _search.value.query) return
+        searchJob?.cancel()
+        _search.value = YouTubeSearchState(query = q, isLoading = true)
+        searchJob = viewModelScope.launch {
+            val page = try {
+                YouTubeRepository.search(q, apiKey)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Erro na pesquisa: ${e.message}", e)
+                null
+            }
+            _search.value = _search.value.copy(results = page?.videos.orEmpty(), isLoading = false, error = page == null)
+        }
     }
 
     /** Toca [videos] como fila, a partir de [startIndex] — usado ao tocar num resultado. */

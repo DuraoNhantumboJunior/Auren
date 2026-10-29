@@ -1,4 +1,4 @@
-package com.duraojnr.auren.ui.discover
+package com.duraojnr.auren.feature.discover
 
 import android.icu.text.CompactDecimalFormat
 import android.text.format.DateUtils
@@ -52,14 +52,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.duraojnr.auren.R
 import com.duraojnr.auren.data.YouTubeVideoResult
-import com.duraojnr.auren.ui.components.EmptyState
-import com.duraojnr.auren.ui.components.PrimaryButton
-import com.duraojnr.auren.ui.components.SearchField
-import com.duraojnr.auren.ui.components.SelectChip
-import com.duraojnr.auren.ui.components.topScrollEdge
-import com.duraojnr.auren.ui.components.floatingListPadding
-import com.duraojnr.auren.ui.components.ScreenTopBar
-import com.duraojnr.auren.ui.components.SettingsAction
+import com.duraojnr.auren.ui.designsystem.PrimaryButton
+import com.duraojnr.auren.ui.designsystem.SelectChip
+import com.duraojnr.auren.ui.designsystem.floatingListPadding
+import com.duraojnr.auren.ui.designsystem.LargeTitle
+import com.duraojnr.auren.ui.designsystem.ScreenScaffold
+import com.duraojnr.auren.ui.designsystem.SettingsAction
+import com.duraojnr.auren.ui.designsystem.rememberCollapsed
 import com.duraojnr.auren.ui.theme.AppColors
 
 @Composable
@@ -78,7 +77,7 @@ fun DiscoverScreen(
     }
 }
 
-// --- Feed (página inicial / resultados) ---
+// --- Feed (página inicial: em alta + géneros) ---
 
 @Composable
 private fun Feed(
@@ -87,52 +86,80 @@ private fun Feed(
     onOpenSettings: () -> Unit,
     modifier: Modifier,
 ) {
-    Column(modifier.fillMaxSize().background(AppColors.Bg)) {
-        ScreenTopBar(
-            title = stringResource(R.string.nav_discover),
-            large = true,
-            actions = { SettingsAction(onOpenSettings) },
-        )
+    val listState = rememberLazyListState()
+    LaunchedEffect(state.source) { listState.scrollToItem(0) }
 
-        SearchField(
-            query = state.query,
-            onQueryChange = viewModel::setQuery,
-            onSearch = viewModel::search,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        )
-
-        if (state.missingApiKey) {
-            Text(
-                text = stringResource(R.string.discover_missing_api_key),
-                style = MaterialTheme.typography.bodyMedium,
-                color = AppColors.Muted,
-                modifier = Modifier.padding(20.dp),
-            )
-            return@Column
+    // Scroll infinito: pede a página seguinte quando faltam poucos vídeos
+    val nearEnd by remember {
+        derivedStateOf {
+            val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            last >= listState.layoutInfo.totalItemsCount - 3
         }
+    }
+    LaunchedEffect(nearEnd, state.results.size) { if (nearEnd) viewModel.loadMore() }
 
-        GenreChips(source = state.source, onSelect = viewModel::selectChip)
+    val title = stringResource(R.string.nav_discover)
+    ScreenScaffold(
+        title = title,
+        collapsed = rememberCollapsed(listState),
+        modifier = modifier,
+        actions = { SettingsAction(onOpenSettings) },
+    ) { padding ->
+        LazyColumn(
+            state = listState,
+            contentPadding = floatingListPadding(horizontal = 0.dp, top = padding.calculateTopPadding()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "large-title") { LargeTitle(title, modifier = Modifier.padding(horizontal = 16.dp)) }
 
-        when {
-            state.isLoading -> SkeletonFeed()
-            state.loadError -> EmptyState(stringResource(R.string.discover_load_error)) {
-                PrimaryButton(text = stringResource(R.string.retry), onClick = viewModel::retry)
+            if (state.missingApiKey) {
+                item {
+                    Text(
+                        text = stringResource(R.string.discover_missing_api_key),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = AppColors.Muted,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
+                return@LazyColumn
             }
-            state.results.isEmpty() -> {
-                val query = (state.source as? FeedSource.Search)?.query.orEmpty()
-                EmptyState(stringResource(R.string.discover_no_results, query))
+
+            item(key = "genres") { GenreChips(source = state.source, onSelect = viewModel::selectChip) }
+
+            when {
+                state.isLoading -> item(key = "skeleton") { SkeletonFeed() }
+                state.loadError -> item(key = "error") {
+                    Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(stringResource(R.string.discover_load_error), style = MaterialTheme.typography.bodyMedium, color = AppColors.Muted)
+                        Spacer(Modifier.height(16.dp))
+                        PrimaryButton(text = stringResource(R.string.retry), onClick = viewModel::retry)
+                    }
+                }
+                state.results.isEmpty() -> item(key = "empty") {
+                    val query = (state.source as? FeedSource.Search)?.query.orEmpty()
+                    Text(
+                        stringResource(R.string.discover_no_results, query),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = AppColors.Muted,
+                        modifier = Modifier.padding(32.dp),
+                    )
+                }
+                else -> {
+                    items(state.results.size, key = { state.results[it].videoId }) { index ->
+                        VideoCard(video = state.results[index], onClick = { viewModel.playCollection(state.results, index) })
+                    }
+                    if (state.isLoadingMore) {
+                        item(key = "loading-more") {
+                            Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(color = AppColors.Signal, strokeWidth = 3.dp, modifier = Modifier.size(28.dp))
+                            }
+                        }
+                    }
+                }
             }
-            else -> VideoFeed(
-                videos = state.results,
-                isLoadingMore = state.isLoadingMore,
-                source = state.source,
-                onNearEnd = viewModel::loadMore,
-                onPlay = { index -> viewModel.playCollection(state.results, index) },
-            )
         }
     }
 }
-
 
 /** Chips de topo como no YouTube: "Em alta" + géneros (pesquisas rápidas). */
 @Composable
@@ -140,7 +167,7 @@ private fun GenreChips(source: FeedSource, onSelect: (String?) -> Unit) {
     val genres = stringArrayResource(R.array.discover_genres)
     val trendingLabel = stringResource(R.string.discover_trending)
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {
@@ -153,52 +180,12 @@ private fun GenreChips(source: FeedSource, onSelect: (String?) -> Unit) {
     }
 }
 
-
-@Composable
-private fun VideoFeed(
-    videos: List<YouTubeVideoResult>,
-    isLoadingMore: Boolean,
-    source: FeedSource,
-    onNearEnd: () -> Unit,
-    onPlay: (Int) -> Unit,
-) {
-    val listState = rememberLazyListState()
-    LaunchedEffect(source) { listState.scrollToItem(0) }
-
-    // Scroll infinito: pede a página seguinte quando faltam poucos vídeos
-    val nearEnd by remember {
-        derivedStateOf {
-            val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            last >= listState.layoutInfo.totalItemsCount - 3
-        }
-    }
-    LaunchedEffect(nearEnd, videos.size) { if (nearEnd) onNearEnd() }
-
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.topScrollEdge(listState.canScrollBackward),
-        contentPadding = floatingListPadding(horizontal = 0.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        items(videos.size, key = { videos[it].videoId }) { index ->
-            VideoCard(video = videos[index], onClick = { onPlay(index) })
-        }
-        if (isLoadingMore) {
-            item {
-                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = AppColors.Signal, strokeWidth = 3.dp, modifier = Modifier.size(28.dp))
-                }
-            }
-        }
-    }
-}
-
 /**
  * Cartão no estilo do feed do YouTube: miniatura 16:9 com a duração no canto,
  * avatar do canal, título em até 2 linhas e "canal · visualizações · há X".
  */
 @Composable
-private fun VideoCard(video: YouTubeVideoResult, onClick: () -> Unit) {
+internal fun VideoCard(video: YouTubeVideoResult, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
