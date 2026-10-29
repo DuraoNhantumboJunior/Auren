@@ -32,6 +32,7 @@
         android:icon="@mipmap/ic_auren"
         android:label="Auren"
         android:supportsRtl="true"
+        android:enableOnBackInvokedCallback="true"
         android:theme="@style/Theme.Auren">
 
         <activity
