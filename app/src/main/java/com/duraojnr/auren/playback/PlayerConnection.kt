@@ -105,6 +105,11 @@ class PlayerConnection(private val context: Context) {
         }
     }
 
+    /** Inserts [track] into the current queue at [index] without interrupting playback. */
+    fun insert(track: LocalTrack, index: Int) {
+        controller?.addMediaItem(index, track.toMediaItem())
+    }
+
     fun togglePlayPause() {
         controller?.apply { if (isPlaying) pause() else play() }
     }
