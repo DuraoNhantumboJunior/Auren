@@ -4,7 +4,6 @@
     <string name="app_logo">Logótipo do Auren</string>
 
     <string name="nav_library">Biblioteca</string>
-    <string name="nav_playlists">Playlists</string>
     <string name="nav_discover">Descobrir</string>
     <string name="nav_settings">Definições</string>
     <string name="settings_output_section">Saída de áudio</string>
@@ -13,19 +12,17 @@
     <string name="search_placeholder">Pesquisar músicas, artistas, álbuns…</string>
     <string name="clear_search">Limpar pesquisa</string>
 
-    <string name="category_all">Todas</string>
     <string name="category_artists">Artistas</string>
+    <string name="category_playlists">Playlists</string>
     <string name="category_albums">Álbuns</string>
 
     <string name="recently_added">Adicionadas recentemente</string>
-    <string name="all_songs">Todas as músicas</string>
     <plurals name="track_count">
         <item quantity="one">%d faixa</item>
         <item quantity="many">%d de faixas</item>
         <item quantity="other">%d faixas</item>
     </plurals>
 
-    <string name="play_all">Tocar tudo</string>
     <string name="now_playing_track_label">a tocar</string>
 
     <string name="empty_no_music">Nenhuma música encontrada</string>
@@ -114,7 +111,21 @@
     <string name="delete">Apagar</string>
     <string name="delete_playlist_title">Apagar «%1$s»?</string>
     <string name="delete_playlist_body">As músicas continuam na tua biblioteca.</string>
-    <string name="delete_playlist_action">Apagar playlist</string>
-    <string name="remove_from_playlist">Remover da playlist</string>
     <string name="playlist_track_removed">«%1$s» removida da playlist</string>
+    <string name="nav_search">Pesquisa</string>
+    <string name="library_songs">Músicas</string>
+    <string name="shuffle">Aleatório</string>
+    <string name="play_next">Tocar a seguir</string>
+    <string name="add_to_playlist">Adicionar à playlist</string>
+    <string name="go_to_album">Ir para o álbum</string>
+    <string name="go_to_artist">Ir para o artista</string>
+    <string name="new_playlist_ellipsis">Nova playlist…</string>
+    <string name="remove">Remover</string>
+    <string name="search_scope_library">Biblioteca</string>
+    <string name="search_scope_youtube">YouTube</string>
+    <string name="search_prompt">Procura músicas, artistas e álbuns na tua biblioteca ou vídeos no YouTube.</string>
+    <string name="search_youtube_submit">Carrega em pesquisar no teclado para procurar no YouTube.</string>
+    <string name="settings_output_footer">Escolhe onde a música do Auren toca. Os dispositivos Bluetooth aparecem quando estão ligados.</string>
+    <string name="settings_about">Sobre</string>
+    <string name="settings_version">Versão</string>
 </resources>
