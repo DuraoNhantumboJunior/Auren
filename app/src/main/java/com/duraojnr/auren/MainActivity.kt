@@ -18,10 +18,10 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import com.duraojnr.auren.permissions.PermissionsGate
 import com.duraojnr.auren.playback.PlaybackService
-import com.duraojnr.auren.ui.MainScaffold
-import com.duraojnr.auren.ui.discover.VideoPlaybackState
-import com.duraojnr.auren.ui.onboarding.OnboardingScreen
-import com.duraojnr.auren.ui.splash.SplashScreen
+import com.duraojnr.auren.ui.AppShell
+import com.duraojnr.auren.feature.discover.VideoPlaybackState
+import com.duraojnr.auren.feature.onboarding.OnboardingScreen
+import com.duraojnr.auren.feature.splash.SplashScreen
 import com.duraojnr.auren.ui.theme.AudioAppTheme
 
 private enum class Stage { SPLASH, ONBOARDING, MAIN }
@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
                             stage = Stage.MAIN
                         })
                         Stage.MAIN -> PermissionsGate {
-                            MainScaffold(
+                            AppShell(
                                 startWithNowPlaying = expandNowPlaying.value,
                                 onNowPlayingConsumed = { expandNowPlaying.value = false },
                             )
