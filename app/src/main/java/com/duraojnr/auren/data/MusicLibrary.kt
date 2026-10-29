@@ -15,6 +15,12 @@ fun List<LocalTrack>.groupedByAlbum(): List<AlbumGroup> =
         .toSortedMap()
         .map { (album, tracks) -> AlbumGroup(album, tracks.first().artist, tracks) }
 
+/** Tracks added to the device in the last [days] days, newest first — grouping by time. */
+fun List<LocalTrack>.recentlyAdded(days: Int = 30, limit: Int = 12): List<LocalTrack> {
+    val cutoffSec = System.currentTimeMillis() / 1000 - days * 24L * 60 * 60
+    return filter { it.dateAddedSec >= cutoffSec }.sortedByDescending { it.dateAddedSec }.take(limit)
+}
+
 fun List<LocalTrack>.matchingSearch(query: String): List<LocalTrack> {
     if (query.isBlank()) return this
     val q = query.trim().lowercase()

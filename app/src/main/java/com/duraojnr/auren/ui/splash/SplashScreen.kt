@@ -11,6 +11,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,11 +22,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.duraojnr.auren.R
+import com.duraojnr.auren.ui.components.rememberReduceMotion
 import com.duraojnr.auren.ui.theme.AppColors
 import kotlinx.coroutines.delay
 import kotlin.math.sin
@@ -54,23 +55,22 @@ fun SplashScreen(durationMillis: Long = 1800L, onFinish: () -> Unit) {
             // Logotipo da aplicação
             Image(
                 painter = painterResource(id = R.drawable.ic_auren),
-                contentDescription = "Logo do Auren",
+                contentDescription = stringResource(R.string.app_logo),
                 modifier = Modifier.size(64.dp)
             )
 
             Spacer(Modifier.height(24.dp))
 
             // Animação de Equalizador
-            EqualizerLoader()
+            EqualizerLoader(animated = !rememberReduceMotion())
 
             Spacer(Modifier.height(24.dp))
 
             // Marca/Nome do App
             Text(
                 text = "auren",
+                style = MaterialTheme.typography.headlineMedium,
                 color = AppColors.TextPrimary,
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold,
                 letterSpacing = 3.sp,
             )
 
@@ -79,8 +79,8 @@ fun SplashScreen(durationMillis: Long = 1800L, onFinish: () -> Unit) {
             // Slogan/Subtítulo
             Text(
                 text = stringResource(R.string.splash_tagline), // Ou "o teu som, os teus canais"
-                color = AppColors.MutedDim,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
+                color = AppColors.Muted,
                 textAlign = TextAlign.Center,
                 letterSpacing = 0.5.sp
             )
@@ -89,7 +89,7 @@ fun SplashScreen(durationMillis: Long = 1800L, onFinish: () -> Unit) {
 }
 
 @Composable
-private fun EqualizerLoader() {
+private fun EqualizerLoader(animated: Boolean) {
     val signal = AppColors.Signal
     val channelB = AppColors.ChannelB
     val bars = listOf(signal, channelB, signal, channelB, signal)
@@ -111,7 +111,7 @@ private fun EqualizerLoader() {
         modifier = Modifier.height(36.dp),
     ) {
         bars.forEachIndexed { i, color ->
-            val h = (10 + 16 * (0.5f + 0.5f * sin(phase + i * 1.1f))).dp
+            val h = if (animated) (10 + 16 * (0.5f + 0.5f * sin(phase + i * 1.1f))).dp else (14 + 4 * i % 3 * 4).dp
             Box(
                 modifier = Modifier
                     .width(5.dp)

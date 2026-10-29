@@ -10,58 +10,79 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.duraojnr.auren.R
+import com.duraojnr.auren.ui.components.PrimaryButton
 import com.duraojnr.auren.ui.theme.AppColors
 
-/**
- * Permissions the app needs to read local audio and show playback
- * notifications/output-device options. Only includes permissions that
- * actually exist on the running Android version.
- */
-fun requiredRuntimePermissions(): List<String> = buildList {
-    add(
-        if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
-        else Manifest.permission.READ_EXTERNAL_STORAGE
-    )
-    if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
-    if (Build.VERSION.SDK_INT >= 31) add(Manifest.permission.BLUETOOTH_CONNECT)
-}
+/** The only permission the app can't work without: reading local audio. */
+fun libraryPermission(): String =
+    if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
+    else Manifest.permission.READ_EXTERNAL_STORAGE
 
-fun hasAllRuntimePermissions(context: android.content.Context): Boolean =
-    requiredRuntimePermissions().all {
-        ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
-    }
+/** Playback notification controls. Null where the permission doesn't exist. */
+fun notificationPermission(): String? =
+    if (Build.VERSION.SDK_INT >= 33) Manifest.permission.POST_NOTIFICATIONS else null
+
+/** Bluetooth output names. Null where the permission doesn't exist. */
+fun bluetoothPermission(): String? =
+    if (Build.VERSION.SDK_INT >= 31) Manifest.permission.BLUETOOTH_CONNECT else null
+
+private fun isGranted(context: android.content.Context, permission: String): Boolean =
+    ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
 /**
- * Shows [content] once every required permission is granted. Until then,
+ * Shows [content] once the library permission is granted. Until then,
  * shows a short explanation screen with a button that triggers the
- * system permission dialog(s).
+ * system permission dialog. Optional permissions are asked for later,
+ * in context — see [rememberOptionalPermissionRequest].
  */
 @Composable
 fun PermissionsGate(content: @Composable () -> Unit) {
     val context = LocalContext.current
-    var granted by remember { mutableStateOf(hasAllRuntimePermissions(context)) }
+    var granted by remember { mutableStateOf(isGranted(context, libraryPermission())) }
 
     val launcher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
+        ActivityResultContracts.RequestPermission()
     ) { result ->
-        granted = result.values.all { it }
+        granted = result
     }
 
     if (granted) {
         content()
     } else {
-        PermissionRationale(onRequest = { launcher.launch(requiredRuntimePermissions().toTypedArray()) })
+        PermissionRationale(onRequest = { launcher.launch(libraryPermission()) })
+    }
+}
+
+/**
+ * Returns a function that asks for [permission] the first time it's called
+ * (once per screen session) if it isn't granted yet. Call it at the moment
+ * the feature that needs the permission is actually used.
+ */
+@Composable
+fun rememberOptionalPermissionRequest(
+    permission: String?,
+    onResult: (Boolean) -> Unit = {},
+): () -> Unit {
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission(), onResult)
+    var asked by rememberSaveable { mutableStateOf(false) }
+    return {
+        if (permission != null && !asked && !isGranted(context, permission)) {
+            asked = true
+            launcher.launch(permission)
+        }
     }
 }
 
@@ -72,31 +93,23 @@ private fun PermissionRationale(onRequest: () -> Unit) {
             .fillMaxSize()
             .background(AppColors.Bg)
             .padding(28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        horizontalAlignment = Alignment.Start,
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
-            text = "Precisamos de algumas permissões",
+            text = stringResource(R.string.permissions_title),
+            style = MaterialTheme.typography.titleLarge,
             color = AppColors.TextPrimary,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
+            textAlign = TextAlign.Start,
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            text = "Para tocar as tuas músicas, mostrar os controlos na notificação e detetar colunas Bluetooth, o Auren precisa de acesso ao armazenamento, notificações e Bluetooth.",
+            text = stringResource(R.string.permissions_body),
+            style = MaterialTheme.typography.bodyMedium,
             color = AppColors.Muted,
-            fontSize = 14.sp,
-            textAlign = TextAlign.Center,
-            lineHeight = 20.sp,
+            textAlign = TextAlign.Start,
         )
         Spacer(Modifier.height(24.dp))
-        Button(
-            onClick = onRequest,
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = AppColors.Signal),
-        ) {
-            Text("Conceder permissões", color = Color(0xFF161206), fontWeight = FontWeight.SemiBold)
-        }
+        PrimaryButton(text = stringResource(R.string.permissions_grant), onClick = onRequest)
     }
 }

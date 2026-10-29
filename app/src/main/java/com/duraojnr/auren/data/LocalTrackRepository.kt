@@ -12,6 +12,8 @@ data class LocalTrack(
     val album: String,
     val durationMs: Long,
     val contentUri: Uri,
+    /** When the file was added to the device (epoch seconds); 0 if unknown. */
+    val dateAddedSec: Long = 0L,
 )
 
 /**
@@ -43,6 +45,7 @@ object LocalTrackRepository {
             MediaStore.Audio.Media.ARTIST,
             MediaStore.Audio.Media.ALBUM,
             MediaStore.Audio.Media.DURATION,
+            MediaStore.Audio.Media.DATE_ADDED,
             MediaStore.Audio.Media.DATA // Usado para checar o caminho do ficheiro no armazenamento
         )
 
@@ -58,6 +61,7 @@ object LocalTrackRepository {
             val albumCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
             val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
             val dataCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA)
+            val dateAddedCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
 
             while (cursor.moveToNext()) {
                 val filePath = cursor.getString(dataCol)?.lowercase() ?: ""
@@ -74,7 +78,7 @@ object LocalTrackRepository {
                 val duration = cursor.getLong(durationCol)
                 val uri = "content://media/external/audio/media/$id".toUri()
 
-                tracks += LocalTrack(id, title, artist, album, duration, uri)
+                tracks += LocalTrack(id, title, artist, album, duration, uri, dateAddedSec = cursor.getLong(dateAddedCol))
             }
         }
 

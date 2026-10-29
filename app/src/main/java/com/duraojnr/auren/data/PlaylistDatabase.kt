@@ -41,11 +41,17 @@ interface PlaylistDao {
     @Insert
     suspend fun addTrackToPlaylist(entry: PlaylistTrackEntity)
 
+    @Query("SELECT position FROM playlist_tracks WHERE playlistId = :playlistId AND trackId = :trackId")
+    suspend fun positionOf(playlistId: Long, trackId: Long): Int?
+
     @Query("DELETE FROM playlist_tracks WHERE playlistId = :playlistId AND trackId = :trackId")
     suspend fun removeTrackFromPlaylist(playlistId: Long, trackId: Long)
 
     @Query("DELETE FROM playlists WHERE id = :playlistId")
     suspend fun deletePlaylist(playlistId: Long)
+
+    @Query("DELETE FROM playlist_tracks WHERE playlistId = :playlistId")
+    suspend fun clearPlaylistTracks(playlistId: Long)
 }
 
 @Database(entities = [PlaylistEntity::class, PlaylistTrackEntity::class], version = 1, exportSchema = false)

@@ -1,21 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Auren</string>
+    <string name="app_logo">Logótipo do Auren</string>
 
-    <string name="nav_player">Leitor</string>
+    <string name="nav_library">Biblioteca</string>
+    <string name="nav_playlists">Playlists</string>
     <string name="nav_discover">Descobrir</string>
     <string name="nav_settings">Definições</string>
     <string name="settings_output_section">Saída de áudio</string>
-    <string name="channel_label">CANAL</string>
+    <string name="back">Voltar</string>
 
     <string name="search_placeholder">Pesquisar músicas, artistas, álbuns…</string>
+    <string name="clear_search">Limpar pesquisa</string>
 
     <string name="category_all">Todas</string>
     <string name="category_artists">Artistas</string>
     <string name="category_albums">Álbuns</string>
-    <string name="category_playlists">Playlists</string>
 
-    <string name="play_all">▶ Tocar tudo</string>
+    <string name="recently_added">Adicionadas recentemente</string>
+    <string name="all_songs">Todas as músicas</string>
+    <plurals name="track_count">
+        <item quantity="one">%d faixa</item>
+        <item quantity="many">%d de faixas</item>
+        <item quantity="other">%d faixas</item>
+    </plurals>
+
+    <string name="play_all">Tocar tudo</string>
     <string name="now_playing_track_label">a tocar</string>
 
     <string name="empty_no_music">Nenhuma música encontrada</string>
@@ -24,28 +34,87 @@
     <string name="empty_no_playlists">Ainda não tens playlists</string>
     <string name="empty_playlist_tracks">Ainda não tens músicas nesta playlist</string>
 
+    <string name="new_playlist">Nova playlist</string>
     <string name="new_playlist_placeholder">Nome da nova playlist</string>
     <string name="create">Criar</string>
     <string name="add_tracks">Adicionar</string>
     <string name="done">Concluir</string>
 
     <string name="sleep_timer_button">Temporizador</string>
-    <string name="sleep_timer_minutes_option">%1$d minutos</string>
+    <plurals name="sleep_timer_minutes_option">
+        <item quantity="one">%d minuto</item>
+        <item quantity="many">%d de minutos</item>
+        <item quantity="other">%d minutos</item>
+    </plurals>
     <string name="sleep_timer_cancel">Cancelar temporizador</string>
+    <string name="sleep_timer_remaining">Pausa em %1$d min</string>
 
     <string name="output_speaker">Altifalante</string>
     <string name="output_headphones">Auscultadores</string>
 
     <string name="discover_missing_api_key">Ainda não configuraste a chave da YouTube Data API. Adiciona YOUTUBE_API_KEY ao teu local.properties.</string>
-    <string name="discover_close_video">Fechar vídeo ✕</string>
+    <string name="discover_close_video">Fechar vídeo</string>
     <string name="discover_video_unavailable">Este vídeo não permite reprodução incorporada (definição do dono do canal) — experimenta outro resultado.</string>
 
-    <string name="now_playing_label">A TOCAR</string>
+    <string name="discover_trending">Em alta</string>
+    <string name="discover_views">%1$s visualizações</string>
+    <string name="discover_load_error">Não foi possível carregar os vídeos. Verifica a tua ligação.</string>
+    <string name="discover_no_results">Sem resultados para «%1$s»</string>
+    <string name="retry">Tentar novamente</string>
+    <!-- Termos de pesquisa usados como chips de género; iguais em todas as línguas -->
+    <string-array name="discover_genres" translatable="false">
+        <item>Afrobeats</item>
+        <item>Amapiano</item>
+        <item>Marrabenta</item>
+        <item>Kizomba</item>
+        <item>Hip hop</item>
+        <item>Pop</item>
+        <item>Gospel</item>
+        <item>Jazz</item>
+        <item>Lo-fi</item>
+    </string-array>
+
+    <string name="now_playing_label">A tocar</string>
     <string name="up_next_label">A seguir</string>
     <string name="nothing_playing">Nada a tocar</string>
+    <string name="play">Tocar</string>
+    <string name="pause">Pausa</string>
+    <string name="next_track">Seguinte</string>
+    <string name="previous_track">Anterior</string>
+    <string name="minimize">Minimizar</string>
+    <string name="queue">Fila</string>
+    <string name="volume">Volume</string>
 
-    <string name="permissions_title">Precisamos de algumas permissões</string>
-    <string name="permissions_body">Para tocar as tuas músicas, mostrar os controlos na notificação e detetar colunas Bluetooth, o Auren precisa de acesso ao armazenamento, notificações e Bluetooth.</string>
-    <string name="permissions_grant">Conceder permissões</string>
+    <string name="permissions_title">Acesso às tuas músicas</string>
+    <string name="permissions_body">Para mostrar e tocar a tua biblioteca, o Auren precisa de ler os ficheiros de áudio do dispositivo. Notificações e Bluetooth só são pedidos quando forem precisos.</string>
+    <string name="permissions_grant">Permitir acesso</string>
     <string name="splash_tagline">o teu som, os teus canais</string>
+
+    <string name="onboarding_skip">Saltar</string>
+    <string name="onboarding_next">Seguinte</string>
+    <string name="onboarding_start">Começar</string>
+    <string name="onboarding_1_eyebrow">01 — O conceito</string>
+    <string name="onboarding_1_title">Um som, vários caminhos</string>
+    <string name="onboarding_1_body">Escolhe onde a tua música toca: altifalante do dispositivo, auscultadores ou colunas Bluetooth.</string>
+    <string name="onboarding_2_eyebrow">02 — O teu leitor</string>
+    <string name="onboarding_2_title">A tua música, sempre à mão</string>
+    <string name="onboarding_2_body">Organiza as tuas faixas por artista, álbum ou playlist e toca-as num leitor simples.</string>
+    <string name="onboarding_3_eyebrow">03 — Descobrir</string>
+    <string name="onboarding_3_title">Explora música do YouTube</string>
+    <string name="onboarding_3_body">Pesquisa e reproduz vídeos diretamente na app, lado a lado com as tuas faixas locais.</string>
+
+    <string name="more_options">Mais opções</string>
+    <plurals name="selected_count">
+        <item quantity="one">%d selecionada</item>
+        <item quantity="many">%d selecionadas</item>
+        <item quantity="other">%d selecionadas</item>
+    </plurals>
+    <string name="undo">Desfazer</string>
+    <string name="cancel">Cancelar</string>
+    <string name="delete">Apagar</string>
+    <string name="delete_playlist_title">Apagar «%1$s»?</string>
+    <string name="delete_playlist_body">As músicas continuam na tua biblioteca.</string>
+    <string name="delete_playlist_action">Apagar playlist</string>
+    <string name="remove_from_playlist">Remover da playlist</string>
+    <string name="playlist_track_removed">«%1$s» removida da playlist</string>
 </resources>

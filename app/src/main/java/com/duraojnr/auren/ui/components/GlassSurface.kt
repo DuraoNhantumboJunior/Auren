@@ -2,20 +2,35 @@ package com.duraojnr.auren.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.duraojnr.auren.ui.theme.AppColors
 import dev.chrisbanes.haze.HazeState
@@ -24,94 +39,118 @@ import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 
 /**
- * Reusable "premium" surface building blocks — a translucent, softly
- * shadowed "glass" card, and a "neumorphic" soft-extruded button.
- *
- * NOTE: this is a lightweight approximation (translucent fill + subtle
- * border + soft single-direction shadow), not a true backdrop-blur/
- * dual-shadow engine — that needs RenderEffect (Android 12+) and more
- * custom drawing. Good enough to read as "glass/soft" across all
- * supported Android versions; can be deepened later if you want a
- * closer match to real frosted-glass blur.
+ * Plain, solid surface for the CONTENT layer (track rows, album cards,
+ * grouped settings). Deliberately no translucency, border or shadow:
+ * glass is reserved for the navigation layer that floats above content,
+ * so content stays calm and the floating chrome stays distinct.
  */
 @Composable
-fun GlassCard(
+fun ContentCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 20.dp,
+    shape: Shape = MaterialTheme.shapes.medium,
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(
         modifier = modifier
-            .shadow(
-                elevation = 14.dp,
-                shape = RoundedCornerShape(cornerRadius),
-                ambientColor = Color.Black.copy(alpha = 0.25f),
-                spotColor = Color.Black.copy(alpha = 0.25f),
-            )
-            .clip(RoundedCornerShape(cornerRadius))
-            .background(AppColors.Surface.copy(alpha = 0.6f))
-            .border(0.5.dp, AppColors.TextPrimary.copy(alpha = 0.10f), RoundedCornerShape(cornerRadius)),
+            .clip(shape)
+            .background(AppColors.Surface),
         content = content,
     )
 }
 
-@Composable
-fun NeumorphicButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    shape: Shape = CircleShape,
-    content: @Composable BoxScope.() -> Unit,
-) {
-    Box(
-        modifier = modifier
-            .shadow(
-                elevation = 10.dp,
-                shape = shape,
-                ambientColor = Color.Black.copy(alpha = 0.35f),
-                spotColor = Color.Black.copy(alpha = 0.35f),
-            )
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(AppColors.SurfaceRaised, AppColors.Surface)))
-            .border(1.dp, AppColors.TextPrimary.copy(alpha = 0.08f), shape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-        content = content,
-    )
+/** Where each glass piece sits, relative to its [GlassGroup]. */
+internal data class GlassPieceBounds(val bounds: Rect, val cornerRadiusPx: Float)
+
+@Stable
+class GlassGroupScope internal constructor() {
+    internal val pieces = mutableStateMapOf<Any, GlassPieceBounds>()
+    internal var origin by mutableStateOf(Offset.Zero)
 }
 
 /**
- * REAL backdrop blur (not the translucency-only approximation GlassCard
- * uses) — reserved for persistent navigation chrome (bottom bar,
- * mini-player) that floats over scrolling content, matching where Apple
- * Music itself actually uses blur. Requires a shared [HazeState]: mark the
- * scrolling/background content with `Modifier.hazeSource(hazeState)`, then
- * wrap the floating bar in this composable with the same state.
+ * Glass for the navigation layer (tab bar, side rail, mini-player), with
+ * REAL backdrop blur of the content marked `Modifier.hazeSource(hazeState)`.
  *
- * NOTE: Haze's exact block-based DSL (`hazeEffect(state) { style = ... }`)
- * has shifted slightly across recent releases — if this doesn't compile
- * against the resolved version, check https://chrisbanes.github.io/haze/
- * for that version's exact syntax; the concept (source + effect sharing a
- * HazeState) stays the same.
+ * Nearby pieces of glass must live in ONE group: the blur is sampled and
+ * rendered once for the whole group, clipped to the union of its pieces,
+ * so neighbouring pieces always share the same tint and adaptation and
+ * the GPU does a single pass instead of one per piece.
+ *
+ * Adapts for legibility: with the system "high contrast" setting the tint
+ * and edges get stronger; where blur isn't available the fallback tint is
+ * near-opaque so content behind never fights with the bar's text.
  */
 @Composable
-fun HazeGlassBar(
+fun GlassGroup(
     hazeState: HazeState,
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 20.dp,
+    content: @Composable GlassGroupScope.() -> Unit,
+) {
+    val highContrast = rememberHighContrast()
+    val scope = remember { GlassGroupScope() }
+    val shape = PiecesShape(scope.pieces.values.toList(), scope.origin)
+
+    Box(modifier.onGloballyPositioned { scope.origin = it.boundsInRoot().topLeft }) {
+        // Uma só camada de vidro atrás de todas as peças, recortada à forma de cada uma
+        Box(
+            Modifier
+                .matchParentSize()
+                .clip(shape)
+                .hazeEffect(
+                    state = hazeState,
+                    style = HazeStyle(
+                        tints = listOf(HazeTint(AppColors.Surface.copy(alpha = if (highContrast) 0.9f else 0.6f))),
+                        blurRadius = 24.dp,
+                        noiseFactor = 0.08f,
+                        fallbackTint = HazeTint(AppColors.Surface.copy(alpha = 0.96f)),
+                    ),
+                )
+        )
+        scope.content()
+    }
+}
+
+/**
+ * One piece of glass inside a [GlassGroup]: registers its shape and draws its edge.
+ * [cornerRadius] null = capsule (radius is half the short side), the shape to
+ * use for floating chrome near the screen edges.
+ */
+@Composable
+fun GlassGroupScope.GlassPiece(
+    key: Any,
+    cornerRadius: Dp?,
+    modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val highContrast = rememberHighContrast()
+    val radiusPx = cornerRadius?.let { with(LocalDensity.current) { it.toPx() } }
+    val shape = if (cornerRadius == null) CircleShape else RoundedCornerShape(cornerRadius)
+    DisposableEffect(key) { onDispose { pieces.remove(key) } }
+
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(cornerRadius))
-            .hazeEffect(
-                state = hazeState,
-                style = HazeStyle(
-                    tints = listOf(HazeTint(AppColors.Surface.copy(alpha = 0.5f))),
-                    blurRadius = 24.dp,
-                    noiseFactor = 0.08f,
-                ),
-            )
-            .border(0.5.dp, AppColors.TextPrimary.copy(alpha = 0.10f), RoundedCornerShape(cornerRadius)),
+            .onGloballyPositioned {
+                val bounds = it.boundsInRoot()
+                pieces[key] = GlassPieceBounds(bounds, radiusPx ?: (bounds.minDimension / 2f))
+            }
+            .clip(shape)
+            .border(
+                width = if (highContrast) 1.dp else 0.5.dp,
+                color = AppColors.TextPrimary.copy(alpha = if (highContrast) 0.5f else 0.12f),
+                shape = shape,
+            ),
         content = content,
     )
+}
+
+/** Union of rounded rectangles — the outline of every piece in a group. */
+private class PiecesShape(private val pieces: List<GlassPieceBounds>, private val origin: Offset) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
+        Outline.Generic(
+            Path().apply {
+                pieces.forEach { piece ->
+                    addRoundRect(RoundRect(piece.bounds.translate(-origin), CornerRadius(piece.cornerRadiusPx)))
+                }
+            }
+        )
 }

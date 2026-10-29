@@ -6,7 +6,9 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.annotation.OptIn
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.duraojnr.auren.R
@@ -134,6 +136,8 @@ class PlayerConnection(private val context: Context) {
         return outputs
     }
 
+    // setPreferredAudioDevice is marked unstable in Media3, but it's the only way to route ExoPlayer output
+    @OptIn(UnstableApi::class)
     fun selectOutput(output: AudioOutput) {
         PlaybackService.activePlayer?.setPreferredAudioDevice(output.deviceInfo)
     }

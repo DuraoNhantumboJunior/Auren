@@ -8,8 +8,6 @@ import com.duraojnr.auren.data.LocalTrack
 import com.duraojnr.auren.data.LocalTrackRepository
 import com.duraojnr.auren.data.PlaylistEntity
 import com.duraojnr.auren.data.PlaylistTrackEntity
-import com.duraojnr.auren.data.groupedByAlbum
-import com.duraojnr.auren.data.groupedByArtist
 import com.duraojnr.auren.data.matchingSearch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -19,7 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-enum class CategoryFilter { ALL, ARTISTS, ALBUMS, PLAYLISTS }
+enum class CategoryFilter { ALL, ARTISTS, ALBUMS }
 
 data class PlayerUiState(
     val allTracks: List<LocalTrack> = emptyList(),
@@ -52,6 +50,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     private var sleepTimerJob: Job? = null
     private var progressTrackerJob: Job? = null
+    private var lastRemovedEntry: PlaylistTrackEntity? = null
 
     fun loadLibrary() {
         connection.connect(
@@ -125,6 +124,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun previous() = connection.skipToPrevious()
     fun seekTo(positionMs: Long) = connection.seekTo(positionMs)
 
+    /** Re-reads output devices, e.g. after Bluetooth permission is granted. */
+    fun refreshOutputs() {
+        val outputs = connection.availableOutputs()
+        val selected = _uiState.value.selectedOutput?.takeIf { it in outputs } ?: outputs.firstOrNull()
+        _uiState.value = _uiState.value.copy(availableOutputs = outputs, selectedOutput = selected)
+    }
+
     fun selectOutput(output: AudioOutput) {
         connection.selectOutput(output)
         _uiState.value = _uiState.value.copy(selectedOutput = output)
@@ -137,11 +143,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun setCategory(category: CategoryFilter) {
-        _uiState.value = _uiState.value.copy(category = category, selectedPlaylistId = null)
+        _uiState.value = _uiState.value.copy(category = category)
     }
-
-    fun groupedByArtist() = _uiState.value.visibleTracks.groupedByArtist()
-    fun groupedByAlbum() = _uiState.value.visibleTracks.groupedByAlbum()
 
     // --- playlists ---
 
@@ -152,6 +155,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun deletePlaylist(playlistId: Long) {
         viewModelScope.launch {
             playlistDao.deletePlaylist(playlistId)
+            playlistDao.clearPlaylistTracks(playlistId)
             if (_uiState.value.selectedPlaylistId == playlistId) closePlaylist()
         }
     }
@@ -177,8 +181,20 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun removeFromPlaylist(playlistId: Long, track: LocalTrack) {
         viewModelScope.launch {
+            val position = playlistDao.positionOf(playlistId, track.id) ?: return@launch
             playlistDao.removeTrackFromPlaylist(playlistId, track.id)
+            lastRemovedEntry = PlaylistTrackEntity(playlistId, track.id, position)
             refreshPlaylistTracks(playlistId)
+        }
+    }
+
+    /** Puts the last removed track back in its original position. */
+    fun undoRemoveFromPlaylist() {
+        val entry = lastRemovedEntry ?: return
+        lastRemovedEntry = null
+        viewModelScope.launch {
+            playlistDao.addTrackToPlaylist(entry)
+            refreshPlaylistTracks(entry.playlistId)
         }
     }
 

@@ -13,6 +13,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -27,12 +29,11 @@ import kotlinx.coroutines.withContext
  * the file has no artwork.
  */
 @Composable
-fun AlbumArt(uri: Uri, sizeDp: Int = 44, modifier: Modifier = Modifier) {
+fun AlbumArt(uri: Uri, sizeDp: Int = 44, modifier: Modifier = Modifier, shape: Shape = MaterialTheme.shapes.small) {
     val context = LocalContext.current
     val bitmap by produceState<Bitmap?>(initialValue = null, uri) {
         value = loadThumbnail(context, uri, sizeDp)
     }
-    val shape = RoundedCornerShape(10.dp)
 
     val current = bitmap
     if (current != null) {

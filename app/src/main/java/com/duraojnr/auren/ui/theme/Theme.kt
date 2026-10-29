@@ -1,7 +1,10 @@
 package com.duraojnr.auren.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -19,6 +22,8 @@ data class AppColorTones(
     val SurfaceRaised: Color,
     val Line: Color,
     val Signal: Color,
+    /** Text/icons drawn on top of a Signal-filled surface. */
+    val OnSignal: Color,
     val ChannelB: Color,
     val TextPrimary: Color,
     val Muted: Color,
@@ -31,10 +36,12 @@ val DarkTones = AppColorTones(
     SurfaceRaised = Color(0xFF1C2829),
     Line = Color(0xFF263436),
     Signal = Color(0xFFF5A623),
+    OnSignal = Color(0xFF161206),
     ChannelB = Color(0xFF3FD6C0),
     TextPrimary = Color(0xFFF2F5F3),
     Muted = Color(0xFF8A9B96),
-    MutedDim = Color(0xFF5B6B67),
+    // >= 4.5:1 on Bg so small secondary text stays readable
+    MutedDim = Color(0xFF7F908A),
 )
 
 val LightTones = AppColorTones(
@@ -42,11 +49,13 @@ val LightTones = AppColorTones(
     Surface = Color(0xFFFFFFFF),
     SurfaceRaised = Color(0xFFEBF0EE),
     Line = Color(0xFFDCE3E1),
-    Signal = Color(0xFFC97D0A),
+    // Darker amber than the dark theme so it passes 4.5:1 as text on Bg
+    Signal = Color(0xFFA05F00),
+    OnSignal = Color(0xFFFFFFFF),
     ChannelB = Color(0xFF128A78),
     TextPrimary = Color(0xFF10171A),
     Muted = Color(0xFF56655F),
-    MutedDim = Color(0xFF8C9B96),
+    MutedDim = Color(0xFF62716B),
 )
 
 private val LocalAppColorTones = staticCompositionLocalOf { DarkTones }
@@ -66,6 +75,7 @@ object AppColors {
     val SurfaceRaised: Color @Composable get() = LocalAppColorTones.current.SurfaceRaised
     val Line: Color @Composable get() = LocalAppColorTones.current.Line
     val Signal: Color @Composable get() = LocalAppColorTones.current.Signal
+    val OnSignal: Color @Composable get() = LocalAppColorTones.current.OnSignal
     val ChannelB: Color @Composable get() = LocalAppColorTones.current.ChannelB
     val TextPrimary: Color @Composable get() = LocalAppColorTones.current.TextPrimary
     val Muted: Color @Composable get() = LocalAppColorTones.current.Muted
@@ -78,31 +88,54 @@ fun AudioAppTheme(
     content: @Composable () -> Unit,
 ) {
     val tones = if (darkTheme) DarkTones else LightTones
-    val colorScheme = if (darkTheme) {
-        darkColorScheme(
-            background = tones.Bg,
-            surface = tones.Surface,
-            primary = tones.Signal,
-            secondary = tones.ChannelB,
-            onBackground = tones.TextPrimary,
-            onSurface = tones.TextPrimary,
-        )
-    } else {
-        lightColorScheme(
-            background = tones.Bg,
-            surface = tones.Surface,
-            primary = tones.Signal,
-            secondary = tones.ChannelB,
-            onBackground = tones.TextPrimary,
-            onSurface = tones.TextPrimary,
-        )
-    }
+    // Every Material role mapped to our tones — otherwise dialogs, menus and
+    // snackbars fall back to Material's default (purple-tinted) surfaces.
+    val base = if (darkTheme) darkColorScheme() else lightColorScheme()
+    val colorScheme = base.copy(
+        background = tones.Bg,
+        onBackground = tones.TextPrimary,
+        surface = tones.Surface,
+        onSurface = tones.TextPrimary,
+        surfaceVariant = tones.SurfaceRaised,
+        onSurfaceVariant = tones.Muted,
+        surfaceTint = Color.Transparent,
+        surfaceDim = tones.Bg,
+        surfaceBright = tones.SurfaceRaised,
+        surfaceContainerLowest = tones.Bg,
+        surfaceContainerLow = tones.Surface,
+        surfaceContainer = tones.Surface,
+        surfaceContainerHigh = tones.SurfaceRaised,
+        surfaceContainerHighest = tones.SurfaceRaised,
+        primary = tones.Signal,
+        onPrimary = tones.OnSignal,
+        secondary = tones.ChannelB,
+        outline = tones.Line,
+        outlineVariant = tones.Line,
+        inverseSurface = tones.TextPrimary,
+        inverseOnSurface = tones.Bg,
+        inversePrimary = tones.Signal,
+    )
 
     CompositionLocalProvider(LocalAppColorTones provides tones) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = AppTypography,
+            shapes = AppShapes,
             content = content,
         )
     }
 }
+
+/**
+ * One shape scale for the whole app:
+ * controls you press (buttons, chips, search) are capsules (`CircleShape`),
+ * containers use these radii — small for badges, medium for list rows,
+ * large for cards and grouped sections, extraLarge for artwork and sheets.
+ */
+val AppShapes = Shapes(
+    extraSmall = RoundedCornerShape(4.dp),
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(24.dp),
+)

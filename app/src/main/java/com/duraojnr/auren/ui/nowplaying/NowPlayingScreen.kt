@@ -1,5 +1,8 @@
 package com.duraojnr.auren.ui.nowplaying
 
+import android.content.Context
+import android.media.AudioManager
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -8,38 +11,49 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChatBubbleOutline
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.TimerOff
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.duraojnr.auren.R
+import com.duraojnr.auren.ui.components.SelectChip
 import com.duraojnr.auren.data.LocalTrack
 import com.duraojnr.auren.data.toMinutesSeconds
 import com.duraojnr.auren.playback.AudioOutput
 import com.duraojnr.auren.ui.components.AlbumArt
-import com.duraojnr.auren.ui.components.GlassCard
+import com.duraojnr.auren.ui.components.ContentCard
 import com.duraojnr.auren.ui.theme.AppColors
 
 @Composable
@@ -51,15 +65,24 @@ fun NowPlayingScreen(
     durationMs: Long,
     outputs: List<AudioOutput>,
     selectedOutput: AudioOutput?,
+    sleepMinutes: Int?,
+    /** Shared-element hook so the cover grows out of the mini-player. */
+    artModifier: Modifier = Modifier,
     onTogglePlay: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
     onSeek: (Long) -> Unit,
     onSelectOutput: (AudioOutput) -> Unit,
     onSelectFromQueue: (LocalTrack) -> Unit,
+    onSetTimer: (Int) -> Unit,
+    onCancelTimer: () -> Unit,
     onMinimize: () -> Unit,
 ) {
     var showQueue by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+
+    // Voltar do sistema: fecha a fila, depois minimiza o ecrã
+    BackHandler { if (showQueue) showQueue = false else onMinimize() }
 
     // Fundo 100% OPACO para tapar totalmente o conteúdo de fundo
     Column(
@@ -95,267 +118,332 @@ fun NowPlayingScreen(
                 IconButton(onClick = onMinimize) {
                     Icon(
                         imageVector = Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = "Minimize",
+                        contentDescription = stringResource(R.string.minimize),
                         tint = AppColors.TextPrimary,
                         modifier = Modifier.size(28.dp)
                     )
                 }
-                Text(
-                    text = stringResource(R.string.now_playing_label).uppercase(),
-                    color = AppColors.MutedDim,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.5.sp
-                )
-                IconButton(onClick = { /* Opções adicionais */ }) {
-                    Icon(
-                        imageVector = Icons.Rounded.MoreVert,
-                        contentDescription = "Options",
-                        tint = AppColors.TextPrimary
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = stringResource(R.string.now_playing_label),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AppColors.Muted,
                     )
+                    if (sleepMinutes != null) {
+                        Text(
+                            text = stringResource(R.string.sleep_timer_remaining, sleepMinutes),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = AppColors.TextPrimary,
+                        )
+                    }
                 }
+                SleepTimerAction(sleepMinutes, onSetTimer, onCancelTimer)
             }
         }
 
         if (track == null) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.nothing_playing), color = AppColors.MutedDim)
+                Text(stringResource(R.string.nothing_playing), style = MaterialTheme.typography.bodyMedium, color = AppColors.Muted)
             }
             return
         }
 
         // Alternância visual entre Fila (Up Next) e Capa do Álbum
-        if (showQueue) {
-            // Seção Fila / Up Next
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(vertical = 12.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.up_next_label),
-                    color = AppColors.TextPrimary,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(bottom = 12.dp)
-                )
-                GlassCard(
-                    cornerRadius = 18.dp,
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+        val artOrQueue: @Composable (Modifier) -> Unit = { m ->
+            if (showQueue) {
+                Column(modifier = m.padding(vertical = 12.dp)) {
+                    Text(
+                        text = stringResource(R.string.up_next_label),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = AppColors.TextPrimary,
+                        modifier = Modifier.padding(bottom = 12.dp)
+                    )
+                    ContentCard(
+                        shape = MaterialTheme.shapes.large,
+                        modifier = Modifier.fillMaxSize()
                     ) {
-                        items(queue, key = { it.id }) { queuedTrack ->
-                            val active = queuedTrack.id == track.id
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (active) AppColors.SurfaceRaised else Color.Transparent)
-                                    .clickable { onSelectFromQueue(queuedTrack) }
-                                    .padding(vertical = 8.dp, horizontal = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                if (active) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.PlayArrow,
-                                        contentDescription = null,
-                                        tint = AppColors.Signal,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = queuedTrack.title,
-                                        color = if (active) AppColors.Signal else AppColors.TextPrimary,
-                                        fontSize = 13.sp,
-                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = queuedTrack.artist,
-                                        color = AppColors.Muted,
-                                        fontSize = 11.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            items(queue, key = { it.id }) { queuedTrack ->
+                                val active = queuedTrack.id == track.id
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(MaterialTheme.shapes.small) // concêntrico: 16 do cartão − 8 de margem
+                                        .background(if (active) AppColors.SurfaceRaised else Color.Transparent)
+                                        .clickable { onSelectFromQueue(queuedTrack) }
+                                        .heightIn(min = 52.dp)
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (active) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.PlayArrow,
+                                            contentDescription = stringResource(R.string.now_playing_track_label),
+                                            tint = AppColors.TextPrimary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = queuedTrack.title,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = AppColors.TextPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = queuedTrack.artist,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = AppColors.Muted,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
-        } else {
-            // 2. Capa do Álbum (Shapeable / CornerRadius 24dp com Elevação)
-            Box(
-                modifier = Modifier
-                    .padding(vertical = 12.dp)
-                    .fillMaxWidth()
-                    .aspectRatio(1f)
-                    .shadow(
-                        elevation = 20.dp,
-                        shape = RoundedCornerShape(24.dp),
-                        spotColor = Color.Black.copy(alpha = 0.5f)
-                    )
-                    .clip(RoundedCornerShape(24.dp))
-            ) {
-                AlbumArt(uri = track.contentUri, sizeDp = 320)
+            } else {
+                // 2. Capa do Álbum: o maior quadrado que cabe no espaço disponível,
+                // por isso nunca empurra os controlos para fora do ecrã
+                Box(m.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .aspectRatio(1f, matchHeightConstraintsFirst = true)
+                            .then(artModifier)
+                            .shadow(
+                                elevation = 20.dp,
+                                shape = MaterialTheme.shapes.extraLarge,
+                                spotColor = Color.Black.copy(alpha = 0.5f)
+                            )
+                            .clip(MaterialTheme.shapes.extraLarge)
+                    ) {
+                        AlbumArt(uri = track.contentUri, sizeDp = 320, modifier = Modifier.fillMaxSize())
+                    }
+                }
             }
         }
 
-        // 3. Informações da Música, Controlo de Saída e Slider
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = track.title,
-                        color = AppColors.TextPrimary,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "${track.artist} • ${track.album}",
-                        color = AppColors.Muted,
-                        fontSize = 14.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
+        // 3. Informações da Música, Controlo de Saída, Slider e Controlos Principais
+        val controls: @Composable () -> Unit = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = track.title,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = AppColors.TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "${track.artist} • ${track.album}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AppColors.Muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
 
-            // Seleção de Saída de Áudio (Chips compactos)
-            if (outputs.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    outputs.forEach { output ->
-                        val active = output == selectedOutput
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (active) AppColors.Signal else AppColors.SurfaceRaised)
-                                .clickable { onSelectOutput(output) }
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = output.label,
-                                color = if (active) Color(0xFF161206) else AppColors.Muted,
-                                fontSize = 10.sp,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
+                // Seleção de Saída de Áudio (Chips compactos)
+                if (outputs.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        outputs.forEach { output ->
+                            SelectChip(
+                                label = output.label,
+                                selected = output == selectedOutput,
+                                onClick = { onSelectOutput(output) },
+                                role = Role.RadioButton,
                             )
                         }
                     }
                 }
+
+                Spacer(Modifier.height(8.dp))
+
+                // Slider de Progresso da Música
+                val progress = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+                Slider(
+                    value = progress,
+                    onValueChange = { onSeek((it * durationMs).toLong()) },
+                    colors = SliderDefaults.colors(
+                        thumbColor = AppColors.TextPrimary,
+                        activeTrackColor = AppColors.TextPrimary,
+                        inactiveTrackColor = AppColors.SurfaceRaised
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(positionMs.toMinutesSeconds(), style = MaterialTheme.typography.bodySmall, color = AppColors.Muted)
+                    Text(durationMs.toMinutesSeconds(), style = MaterialTheme.typography.bodySmall, color = AppColors.Muted)
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                // 4. Controlos Principais (Anterior, Play Grande Central, Seguinte)
+                val playPauseLabel = stringResource(if (isPlaying) R.string.pause else R.string.play)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onPrevious, modifier = Modifier.size(56.dp)) {
+                        Icon(
+                            imageVector = Icons.Rounded.SkipPrevious,
+                            contentDescription = stringResource(R.string.previous_track),
+                            tint = AppColors.TextPrimary,
+                            modifier = Modifier.size(36.dp)
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(CircleShape)
+                            .background(AppColors.Signal)
+                            .clickable(role = Role.Button) { onTogglePlay() }
+                            .semantics { contentDescription = playPauseLabel },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = null,
+                            tint = AppColors.OnSignal,
+                            modifier = Modifier.size(36.dp)
+                        )
+                    }
+
+                    IconButton(onClick = onNext, modifier = Modifier.size(56.dp)) {
+                        Icon(
+                            imageVector = Icons.Rounded.SkipNext,
+                            contentDescription = stringResource(R.string.next_track),
+                            tint = AppColors.TextPrimary,
+                            modifier = Modifier.size(36.dp)
+                        )
+                    }
+                }
             }
+        }
 
-            Spacer(Modifier.height(14.dp))
-
-            // Slider de Progresso da Música
-            val progress = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
-            Slider(
-                value = progress,
-                onValueChange = { onSeek((it * durationMs).toLong()) },
-                colors = SliderDefaults.colors(
-                    thumbColor = AppColors.TextPrimary,
-                    activeTrackColor = AppColors.Signal,
-                    inactiveTrackColor = AppColors.SurfaceRaised
-                ),
-                modifier = Modifier.fillMaxWidth()
-            )
+        // 5. Ações secundárias: volume e fila
+        val secondaryActions: @Composable () -> Unit = {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(positionMs.toMinutesSeconds(), color = AppColors.MutedDim, fontSize = 11.sp)
-                Text(durationMs.toMinutesSeconds(), color = AppColors.MutedDim, fontSize = 11.sp)
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            // 4. Controlos Principais (Anterior, Play Grande Central, Seguinte)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onPrevious) {
+                IconButton(onClick = {
+                    // Abre o painel de volume do sistema
+                    (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager).adjustStreamVolume(
+                        AudioManager.STREAM_MUSIC, AudioManager.ADJUST_SAME, AudioManager.FLAG_SHOW_UI,
+                    )
+                }) {
                     Icon(
-                        imageVector = Icons.Rounded.SkipPrevious,
-                        contentDescription = "Previous",
-                        tint = AppColors.TextPrimary,
-                        modifier = Modifier.size(36.dp)
+                        imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                        contentDescription = stringResource(R.string.volume),
+                        tint = AppColors.Muted
                     )
                 }
-
-                Box(
-                    modifier = Modifier
-                        .size(64.dp)
-                        .clip(CircleShape)
-                        .background(AppColors.Signal)
-                        .clickable { onTogglePlay() },
-                    contentAlignment = Alignment.Center
-                ) {
+                IconButton(onClick = { showQueue = !showQueue }) {
                     Icon(
-                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = if (isPlaying) "Pause" else "Play",
-                        tint = Color(0xFF161206),
-                        modifier = Modifier.size(36.dp)
-                    )
-                }
-
-                IconButton(onClick = onNext) {
-                    Icon(
-                        imageVector = Icons.Rounded.SkipNext,
-                        contentDescription = "Next",
-                        tint = AppColors.TextPrimary,
-                        modifier = Modifier.size(36.dp)
+                        imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
+                        contentDescription = stringResource(R.string.queue),
+                        tint = if (showQueue) AppColors.TextPrimary else AppColors.Muted
                     )
                 }
             }
         }
 
-        // 5. Floating Actions Bar Superior/Inferior do Apple Music (Letras, Volume, Fila)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
+        // Ecrãs largos e deitados: capa/fila à esquerda, controlos à direita
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val sideBySide = maxWidth > maxHeight && maxWidth >= 560.dp
+            if (sideBySide) {
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(32.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    artOrQueue(Modifier.weight(1f).fillMaxHeight())
+                    Column(Modifier.weight(1f)) {
+                        controls()
+                        secondaryActions()
+                    }
+                }
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    artOrQueue(Modifier.weight(1f).fillMaxWidth())
+                    controls()
+                    secondaryActions()
+                }
+            }
+        }
+    }
+}
+
+/** Sleep timer lives where playback is controlled, not in the library. */
+@Composable
+private fun SleepTimerAction(sleepMinutes: Int?, onSetTimer: (Int) -> Unit, onCancelTimer: () -> Unit) {
+    var menuOpen by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { menuOpen = true }) {
+            Icon(
+                imageVector = Icons.Rounded.Bedtime,
+                contentDescription = stringResource(R.string.sleep_timer_button),
+                tint = AppColors.TextPrimary,
+            )
+        }
+        // Menu nasce do próprio botão; uma coluna de ícones por secção (durações / cancelar)
+        DropdownMenu(
+            expanded = menuOpen,
+            onDismissRequest = { menuOpen = false },
+            shape = MaterialTheme.shapes.large,
+            containerColor = AppColors.Surface,
         ) {
-            IconButton(onClick = { /* Abrir letras */ }) {
-                Icon(
-                    imageVector = Icons.Rounded.ChatBubbleOutline,
-                    contentDescription = "Lyrics",
-                    tint = AppColors.Muted
+            listOf(15, 30, 45, 60).forEachIndexed { index, minutes ->
+                val selected = sleepMinutes == minutes
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            pluralStringResource(R.plurals.sleep_timer_minutes_option, minutes, minutes),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    },
+                    // O símbolo apresenta o grupo uma só vez; o texto carrega o resto
+                    leadingIcon = {
+                        if (index == 0) Icon(Icons.Rounded.Timer, contentDescription = null) else Spacer(Modifier.size(24.dp))
+                    },
+                    trailingIcon = if (selected) {
+                        { Icon(Icons.Rounded.Check, contentDescription = null) }
+                    } else null,
+                    colors = MenuDefaults.itemColors(
+                        textColor = AppColors.TextPrimary,
+                        leadingIconColor = AppColors.Muted,
+                        trailingIconColor = AppColors.TextPrimary,
+                    ),
+                    onClick = { onSetTimer(minutes); menuOpen = false },
                 )
             }
-            IconButton(onClick = { /* Controlo de volume */ }) {
-                Icon(
-                    imageVector = Icons.Rounded.VolumeUp,
-                    contentDescription = "Volume",
-                    tint = AppColors.Muted
-                )
-            }
-            IconButton(onClick = { showQueue = !showQueue }) {
-                Icon(
-                    imageVector = Icons.Rounded.QueueMusic,
-                    contentDescription = "Queue",
-                    tint = if (showQueue) AppColors.Signal else AppColors.Muted
+            if (sleepMinutes != null) {
+                HorizontalDivider(Modifier.padding(vertical = 4.dp), color = AppColors.Line)
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.sleep_timer_cancel), style = MaterialTheme.typography.bodyMedium) },
+                    leadingIcon = { Icon(Icons.Rounded.TimerOff, contentDescription = null) },
+                    colors = MenuDefaults.itemColors(
+                        textColor = MaterialTheme.colorScheme.error,
+                        leadingIconColor = MaterialTheme.colorScheme.error,
+                    ),
+                    onClick = { onCancelTimer(); menuOpen = false }
                 )
             }
         }
