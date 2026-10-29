@@ -1,4 +1,4 @@
-package com.duraojnr.auren.ui.components
+package com.duraojnr.auren.ui.designsystem
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Shape

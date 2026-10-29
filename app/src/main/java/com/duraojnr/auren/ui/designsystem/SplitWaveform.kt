@@ -1,4 +1,4 @@
-package com.duraojnr.auren.ui.components
+package com.duraojnr.auren.ui.designsystem
 
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode

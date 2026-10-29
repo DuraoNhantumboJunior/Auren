@@ -20,6 +20,8 @@ data class AppColorTones(
     val Bg: Color,
     val Surface: Color,
     val SurfaceRaised: Color,
+    /** Raised above SurfaceRaised — e.g. the selected segment of a segmented control. */
+    val SurfaceElevated: Color,
     val Line: Color,
     val Signal: Color,
     /** Text/icons drawn on top of a Signal-filled surface. */
@@ -34,6 +36,7 @@ val DarkTones = AppColorTones(
     Bg = Color(0xFF0E1416),
     Surface = Color(0xFF161F21),
     SurfaceRaised = Color(0xFF1C2829),
+    SurfaceElevated = Color(0xFF34474A),
     Line = Color(0xFF263436),
     Signal = Color(0xFFF5A623),
     OnSignal = Color(0xFF161206),
@@ -48,6 +51,7 @@ val LightTones = AppColorTones(
     Bg = Color(0xFFF6F8F7),
     Surface = Color(0xFFFFFFFF),
     SurfaceRaised = Color(0xFFEBF0EE),
+    SurfaceElevated = Color(0xFFFFFFFF),
     Line = Color(0xFFDCE3E1),
     // Darker amber than the dark theme so it passes 4.5:1 as text on Bg
     Signal = Color(0xFFA05F00),
@@ -73,6 +77,7 @@ object AppColors {
     val Bg: Color @Composable get() = LocalAppColorTones.current.Bg
     val Surface: Color @Composable get() = LocalAppColorTones.current.Surface
     val SurfaceRaised: Color @Composable get() = LocalAppColorTones.current.SurfaceRaised
+    val SurfaceElevated: Color @Composable get() = LocalAppColorTones.current.SurfaceElevated
     val Line: Color @Composable get() = LocalAppColorTones.current.Line
     val Signal: Color @Composable get() = LocalAppColorTones.current.Signal
     val OnSignal: Color @Composable get() = LocalAppColorTones.current.OnSignal

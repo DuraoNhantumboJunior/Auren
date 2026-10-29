@@ -1,4 +1,4 @@
-package com.duraojnr.auren.ui.components
+package com.duraojnr.auren.ui.designsystem
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -30,20 +30,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.duraojnr.auren.R
 import com.duraojnr.auren.ui.theme.AppColors
@@ -71,6 +64,29 @@ fun PrimaryButton(
         modifier = modifier.heightIn(min = 44.dp),
         shape = CircleShape,
         colors = ButtonDefaults.buttonColors(containerColor = AppColors.Signal, contentColor = AppColors.OnSignal),
+        contentPadding = PaddingValues(start = if (icon != null) 14.dp else 20.dp, end = 20.dp),
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(text, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/** Secondary action beside a [PrimaryButton] (e.g. Shuffle next to Play): same shape, neutral fill. */
+@Composable
+fun SecondaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 44.dp),
+        shape = CircleShape,
+        colors = ButtonDefaults.buttonColors(containerColor = AppColors.SurfaceRaised, contentColor = AppColors.TextPrimary),
         contentPadding = PaddingValues(start = if (icon != null) 14.dp else 20.dp, end = 20.dp),
     ) {
         if (icon != null) {
@@ -202,25 +218,3 @@ fun AppDialog(
         },
     )
 }
-
-/**
- * Scroll edge effect for the top of a list: once content has scrolled,
- * it dissolves into the background under the top bar instead of being
- * cut off by a hard line.
- */
-fun Modifier.topScrollEdge(scrolled: Boolean, height: Dp = 20.dp): Modifier =
-    this
-        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-        .drawWithContent {
-            drawContent()
-            if (scrolled) {
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(Color.Transparent, Color.Black),
-                        startY = 0f,
-                        endY = height.toPx(),
-                    ),
-                    blendMode = BlendMode.DstIn,
-                )
-            }
-        }

@@ -1,4 +1,4 @@
-package com.duraojnr.auren.ui.components
+package com.duraojnr.auren.ui.designsystem
 
 import android.content.Context
 import android.graphics.Bitmap

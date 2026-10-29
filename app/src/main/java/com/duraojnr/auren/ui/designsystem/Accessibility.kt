@@ -1,4 +1,4 @@
-package com.duraojnr.auren.ui.components
+package com.duraojnr.auren.ui.designsystem
 
 import android.app.UiModeManager
 import android.content.Context

@@ -1,6 +1,5 @@
-package com.duraojnr.auren.ui.components
+package com.duraojnr.auren.ui.designsystem
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,9 +34,18 @@ import com.duraojnr.auren.data.LocalTrack
 import com.duraojnr.auren.data.toMinutesSeconds
 import com.duraojnr.auren.ui.theme.AppColors
 
+/** Leading visuals sit [ListRowInset] from the row edge; 48dp art in a 64dp row keeps that inset on all sides. */
+val ListRowInset = 8.dp
+const val ListRowLeadingSize = 48
+
+/** Shape for a row's leading art: concentric with the row's medium (12dp) corners. */
+val ListRowLeadingShape = concentricShape(parentRadius = 12.dp, inset = ListRowInset)
+
 /**
  * The one list row used everywhere (songs, artists, playlists, pickers):
  * solid content surface, leading visual, title + subtitle, trailing slot.
+ * [actions] appear on long-press (context menu) and, if marked `swipe`,
+ * behind a left swipe — the same actions in both places.
  */
 @Composable
 fun ListRow(
@@ -44,50 +53,47 @@ fun ListRow(
     subtitle: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    actions: List<RowAction> = emptyList(),
     role: Role? = null,
     leading: @Composable () -> Unit = {},
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
-    ContentCard(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(role = role, onClick = onClick)
-                .padding(start = ListRowInset, end = 4.dp)
-                .heightIn(min = 64.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            leading()
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f).padding(vertical = 8.dp)) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = AppColors.TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (subtitle != null) {
-                    Text(
-                        subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = AppColors.Muted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+    SwipeActionsBox(actions, modifier.fillMaxWidth()) {
+        ContentCard(Modifier.fillMaxWidth()) {
+            ContextMenuArea(actions = actions, onClick = onClick, role = role) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = ListRowInset, end = 4.dp)
+                        .heightIn(min = 64.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    leading()
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f).padding(vertical = 8.dp)) {
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = AppColors.TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (subtitle != null) {
+                            Text(
+                                subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = AppColors.Muted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    trailing()
                 }
             }
-            trailing()
         }
     }
 }
-
-/** Leading visuals sit [ListRowInset] from the row edge; 48dp art in a 64dp row keeps that inset on all sides. */
-val ListRowInset = 8.dp
-val ListRowLeadingSize = 48
-
-/** Shape for a row's leading art: concentric with the row's medium (12dp) corners. */
-val ListRowLeadingShape = concentricShape(parentRadius = 12.dp, inset = ListRowInset)
 
 /** A song: art, title, artist, then duration or the "playing" marker. */
 @Composable
@@ -95,12 +101,14 @@ fun TrackRow(
     track: LocalTrack,
     isCurrent: Boolean,
     onClick: () -> Unit,
+    actions: List<RowAction> = emptyList(),
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     ListRow(
         title = track.title,
         subtitle = track.artist,
         onClick = onClick,
+        actions = actions,
         leading = { AlbumArt(uri = track.contentUri, sizeDp = ListRowLeadingSize, shape = ListRowLeadingShape) },
         trailing = {
             if (isCurrent) {
@@ -123,17 +131,20 @@ fun TrackRow(
     )
 }
 
-/** Primary "play everything in this list" action. */
+/** Play + Shuffle, side by side and equal width, at the top of any collection (Apple Music pattern). */
 @Composable
-fun PlayAllButton(onClick: () -> Unit) {
-    PrimaryButton(text = stringResource(R.string.play_all), onClick = onClick, icon = Icons.Rounded.PlayArrow)
+fun PlayShuffleButtons(onPlay: () -> Unit, onShuffle: () -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        PrimaryButton(stringResource(R.string.play), onPlay, Modifier.weight(1f), icon = Icons.Rounded.PlayArrow)
+        SecondaryButton(stringResource(R.string.shuffle), onShuffle, Modifier.weight(1f), icon = Icons.Rounded.Shuffle)
+    }
 }
 
-/** Section title with an optional action on the right (e.g. "Play all"). */
+/** Section title with an optional action on the right. */
 @Composable
 fun SectionHeader(title: String, subtitle: String? = null, action: @Composable () -> Unit = {}) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
