@@ -1,4 +1,4 @@
-package com.duraojnr.auren.ui.nowplaying
+package com.duraojnr.auren.feature.nowplaying
 
 import android.content.Context
 import android.media.AudioManager
@@ -29,8 +29,6 @@ import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.*
@@ -48,12 +46,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.duraojnr.auren.R
-import com.duraojnr.auren.ui.components.SelectChip
+import com.duraojnr.auren.ui.designsystem.GlassSlider
+import com.duraojnr.auren.ui.designsystem.SelectChip
 import com.duraojnr.auren.data.LocalTrack
 import com.duraojnr.auren.data.toMinutesSeconds
 import com.duraojnr.auren.playback.AudioOutput
-import com.duraojnr.auren.ui.components.AlbumArt
-import com.duraojnr.auren.ui.components.ContentCard
+import com.duraojnr.auren.ui.designsystem.AlbumArt
+import com.duraojnr.auren.ui.designsystem.ContentCard
 import com.duraojnr.auren.ui.theme.AppColors
 
 @Composable
@@ -89,7 +88,7 @@ fun NowPlayingScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(AppColors.Bg)
-            .statusBarsPadding()
+            // A sheet já começa abaixo da barra de estado (ver AppShell)
             .navigationBarsPadding()
             .padding(horizontal = 24.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -267,24 +266,22 @@ fun NowPlayingScreen(
 
                 Spacer(Modifier.height(8.dp))
 
-                // Slider de Progresso da Música
+                // Barra de progresso: engrossa ao arrastar; o salto acontece só ao soltar
                 val progress = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
-                Slider(
+                var scrubbing by remember { mutableStateOf<Float?>(null) }
+                GlassSlider(
                     value = progress,
-                    onValueChange = { onSeek((it * durationMs).toLong()) },
-                    colors = SliderDefaults.colors(
-                        thumbColor = AppColors.TextPrimary,
-                        activeTrackColor = AppColors.TextPrimary,
-                        inactiveTrackColor = AppColors.SurfaceRaised
-                    ),
-                    modifier = Modifier.fillMaxWidth()
+                    onValueChange = { scrubbing = it },
+                    onValueChangeFinished = { onSeek((it * durationMs).toLong()) },
                 )
+                val shownMs = scrubbing?.let { (it * durationMs).toLong() } ?: positionMs
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(positionMs.toMinutesSeconds(), style = MaterialTheme.typography.bodySmall, color = AppColors.Muted)
-                    Text(durationMs.toMinutesSeconds(), style = MaterialTheme.typography.bodySmall, color = AppColors.Muted)
+                    Text(shownMs.toMinutesSeconds(), style = MaterialTheme.typography.bodySmall, color = AppColors.Muted)
+                    // Tempo restante, como no Apple Music
+                    Text("−" + (durationMs - shownMs).coerceAtLeast(0).toMinutesSeconds(), style = MaterialTheme.typography.bodySmall, color = AppColors.Muted)
                 }
 
                 Spacer(Modifier.height(12.dp))
