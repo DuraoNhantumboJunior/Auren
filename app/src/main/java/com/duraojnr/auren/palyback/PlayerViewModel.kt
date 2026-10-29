@@ -80,6 +80,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             val tracks = LocalTrackRepository.loadTracks(getApplication())
             _uiState.value = _uiState.value.copy(allTracks = tracks)
+            // Playlist aberta antes da biblioteca carregar ficaria vazia
+            _uiState.value.selectedPlaylistId?.let { refreshPlaylistTracks(it) }
         }
 
         viewModelScope.launch {
@@ -182,8 +184,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun refreshPlaylistTracks(playlistId: Long) {
         viewModelScope.launch {
-            val ids = playlistDao.getTrackIds(playlistId).toSet()
-            val tracks = _uiState.value.allTracks.filter { it.id in ids }
+            val ids = playlistDao.getTrackIds(playlistId)
+            val tracksById = _uiState.value.allTracks.associateBy { it.id }
+            val tracks = ids.mapNotNull { tracksById[it] }
             _uiState.value = _uiState.value.copy(playlistTracks = tracks)
         }
     }
