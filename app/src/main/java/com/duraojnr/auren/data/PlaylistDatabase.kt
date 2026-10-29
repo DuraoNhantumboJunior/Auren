@@ -24,6 +24,9 @@ data class PlaylistTrackEntity(
     val position: Int,
 )
 
+/** Number of tracks in one playlist (query result, not a table). */
+data class PlaylistTrackCount(val playlistId: Long, val count: Int)
+
 @Dao
 interface PlaylistDao {
     @Query("SELECT * FROM playlists ORDER BY name ASC")
@@ -34,6 +37,12 @@ interface PlaylistDao {
 
     @Query("SELECT trackId FROM playlist_tracks WHERE playlistId = :playlistId ORDER BY position ASC")
     suspend fun getTrackIds(playlistId: Long): List<Long>
+
+    @Query("SELECT trackId FROM playlist_tracks WHERE playlistId = :playlistId ORDER BY position ASC")
+    fun observeTrackIds(playlistId: Long): Flow<List<Long>>
+
+    @Query("SELECT playlistId, COUNT(*) AS count FROM playlist_tracks GROUP BY playlistId")
+    fun observeTrackCounts(): Flow<List<PlaylistTrackCount>>
 
     @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM playlist_tracks WHERE playlistId = :playlistId")
     suspend fun nextPosition(playlistId: Long): Int
